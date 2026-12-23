@@ -1,0 +1,55 @@
+# Phase 1 walkthrough
+
+```mermaid
+flowchart LR
+  ZIP[Source ZIP] --> TS[TypeScript importer]
+  TS --> PG[(Local PostgreSQL via PGlite)]
+  PG --> R[Restaurants] --> D[Dishes]
+  PG --> E[Evaluation fixtures]
+  PG --> P[Profiles] --> C[Carts] --> CI[Cart items]
+  P --> V[Confirmations] --> O[Orders] --> I[Order items]
+  D --> CI
+  D --> I
+```
+
+## Trace a dish through the code
+
+1. Open db/seed.ts. It reads the supplied archive and opens persistent local storage.
+   PGlite avoids a separate database installation. For concurrent production
+   traffic use a server PostgreSQL connection and run the SQL migration there.
+2. In db/data.ts, readData chooses JSON because it preserves arrays and booleans.
+   CSV duplicates the catalogue. Sorting by original ID makes verification deterministic.
+3. In db/001.sql, D0001 points to R001 by foreign key. A menu lookup can use
+   the restaurant and price index. The partial index covers open restaurants.
+   Prices are whole rupees as supplied. A dish's egg classification and Jain flag
+   are separate facts. Profile diet describes the customer.
+4. In seed, schema setup and inserts share a transaction. A migration record
+   prevents applying version 1 twice. Use a new migration for future changes.
+   Parameterized JSON keeps descriptions separate from SQL. The agent must
+   also treat them as untrusted text when that layer is implemented.
+5. Existing IDs are skipped, then every stored row is compared with the source.
+   Identical reruns succeed. Changed or extra records cause rollback. This is
+   designed for a fixed fixture, not a live menu synchronization service.
+6. In db/test.ts, a nonexistent restaurant triggers foreign key error 23503.
+   Checking that the table itself disappeared proves the transaction rolled back.
+   Two valid imports test repeatability. A negative price must fail check 23514.
+
+## Questions to rehearse
+
+**What went wrong during import?** The supplied README says 1–5, but 430
+dishes have spice level zero, including D0013. The initial constraint rejected
+the batch. Allowing 0–5 retained the source values. The meaning of zero
+is unspecified, so avoid promising that it means completely spice-free.
+
+**Why separate cart items from order items?** A cart is editable. An order
+keeps the price at checkout so a future menu change cannot alter the bill.
+
+**Can the database alone authorize checkout?** No. The composite foreign key
+ties an order to its confirmation owner and uniqueness prevents reuse.
+The future service must authenticate the caller, scope reads and writes,
+increment cart versions on edits, check expiry and snapshot, validate diet,
+allergens, availability and totals again, and consume the confirmation
+atomically with order creation after explicit approval.
+
+**Why keep intents separate?** Expected answers belong to the evaluation
+runner. The planned agent must never read them to select a response.
