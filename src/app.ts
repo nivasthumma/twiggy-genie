@@ -1,3 +1,4 @@
+import {chat} from './agent.ts'
 import {mcp} from './mcp.ts'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
@@ -36,6 +37,10 @@ export async function createApp(db:Store, migrate=true) {
     if(!(await tx.query('SELECT version FROM migrations WHERE version=3')).rows.length){
       await tx.exec(readFileSync(new URL('../db/003.sql',import.meta.url),'utf8'))
       await tx.exec('INSERT INTO migrations VALUES (3)')
+    }
+    if(!(await tx.query('SELECT version FROM migrations WHERE version=4')).rows.length){
+      await tx.exec(readFileSync(new URL('../db/004.sql',import.meta.url),'utf8'))
+      await tx.exec('INSERT INTO migrations VALUES (4)')
     }
   })
   const app = express()
@@ -81,6 +86,7 @@ export async function createApp(db:Store, migrate=true) {
     next()
   })
   app.all('/mcp',mcp(db))
+  app.post('/api/chat',chat(db))
   app.post('/api/auth/logout',async (_req,res) => {
     await db.query('DELETE FROM sessions WHERE digest=$1',[res.locals.digest])
     res.sendStatus(204)

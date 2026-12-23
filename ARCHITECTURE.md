@@ -99,3 +99,20 @@ PostgreSQL records. See [tool schemas and the Inspector walkthrough](MCP.md).
 See [guardrail decisions and transaction boundaries](GUARDRAILS.md).
 Cart limits are JSONB on the authenticated cart. First approval time belongs
 to the preview so a new cart version cannot reuse an earlier approval.
+
+## Phase 6
+
+```mermaid
+flowchart LR
+  Chat[Authenticated chat] --> State[Session and approval state]
+  State --> Client[MCP client]
+  Client -->|In memory| Tools[Eight shared tools]
+  Remote[External MCP client] -->|Streamable HTTP| Tools
+  Tools --> Service[Commerce service]
+  Service --> DB[(PostgreSQL)]
+  State --> Rank[MiniLM candidate ranking]
+  State --> Events[Tool trace and reply events]
+```
+
+See [Genie](GENIE.md) for the per-turn transaction, approval lifecycle,
+evaluation methodology and runtime limitations.

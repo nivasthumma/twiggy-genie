@@ -4,7 +4,30 @@ Local TypeScript and PostgreSQL data layer with an Express authentication and pr
 See [Commerce API and PowerShell demo](COMMERCE.md) for search, carts, checkout and tracking.
 The [MCP connection guide](MCP.md) covers all eight tools and Inspector tests.
 See [Phase 5 guardrails](GUARDRAILS.md) for hard limits, approval flow and tests.
-Chat, app deployment and agent evaluations are pending. Hosted PostgreSQL has been tested separately.
+[Genie chat and evaluation guide](GENIE.md) covers POST /api/chat, streaming,
+model setup and the eight-tool walkthrough. App deployment is paused.
+Hosted PostgreSQL was tested separately in Phase 5.
+
+## Phase 6 local results
+
+Run `npm run eval` after setup. [Per-intent results](eval-results.json)
+cover all 40 records with local quantized MiniLM ranking and scripted approvals.
+
+| Measurement | Recorded run |
+| --- | ---: |
+| Task success | 35/40 (87.5%) |
+| Detected constraint violations | 0 |
+| Mean tool calls per case | 6.03 |
+| Mean first reply | 377.93 ms |
+| Mean scenario latency | 395.88 ms |
+| External inference cost | $0 |
+
+The first responses included 17 previews, 15 proposed alternatives, six
+clarifications and two refusals. IDs 5, 15 and 29 lacked the requested
+biryani. IDs 20 and 34 had no eligible dessert under ₹150. An approved
+substitute in case 5 triggered two approvals for ₹2,860. It did not count
+as fulfilling the original order. Cost excludes local hardware.
+The optional generative planner was tested with a stub only.
 
 Use POST /api/eval/token as shown below. Connect via Streamable HTTP at
 `http://127.0.0.1:3001/mcp` with `Authorization: Bearer <token>`.
@@ -17,6 +40,7 @@ From the repository root, replace the example path with your download.
 
 ```sh
 npm ci
+npm run model
 npm run seed -- "/path/to/1797832421911-twiggy_genie_v1.zip"
 npm run verify
 npm test
@@ -80,3 +104,7 @@ Phase 5 ? Codex added dietary checks, persistent order constraints, a
 two-request high-value confirmation flow, migration 003, adversarial tests
 and documentation. All 30 local tests passed. Inspector exercised all eight
 tools locally. A separate Neon smoke test passed and verified rollback.
+
+Phase 6 — Codex implemented session-based Genie chat, MCP client orchestration,
+local semantic ranking, optional search planning, streaming events, tests and
+the 40-case evaluator. It corrected a dessert fallback and scoring issue.

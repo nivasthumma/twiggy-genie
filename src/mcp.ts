@@ -25,7 +25,7 @@ function query(input: z.infer<typeof search>) {
   const { limits: _, ...filters } = input;
   return { ...filters, veg: input.veg?.toString() };
 }
-const restaurants = z.object({
+export const restaurants = z.object({
   restaurants: z.array(
     z.object({
       id: restaurant,
@@ -39,7 +39,7 @@ const restaurants = z.object({
     }),
   ),
 });
-const menu = z.object({
+export const menu = z.object({
   alternatives: z.array(
     z.object({ id: dish, name: str, price: num, eta: num }),
   ),
@@ -62,7 +62,7 @@ const menu = z.object({
   ),
 });
 const line = z.object({ dish_id: dish, quantity: num.int(), unit_price: num });
-const cart = z.object({
+export const cart = z.object({
   limits,
   items: z.array(
     line.extend({
@@ -79,11 +79,11 @@ const cart = z.object({
   over_budget: flag,
   high_value: flag,
 });
-const preview = cart.extend({
+export const preview = cart.extend({
   confirmation_id: z.uuid(),
   expires_at: z.iso.datetime(),
 });
-const order = z.object({
+export const order = z.object({
   id: z.uuid(),
   total: num,
   status: z.enum([
@@ -96,11 +96,11 @@ const order = z.object({
   ]),
   created_at: z.iso.datetime(),
 });
-const tracked = order.extend({ items: z.array(line) });
+export const tracked = order.extend({ items: z.array(line) });
 const orderId = z.strictObject({ order_id: z.uuid() });
 const empty = z.strictObject({});
 
-function buildServer(db: Store, user: string) {
+export function buildServer(db: Store, user: string) {
   const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });
   const shop = service(db, user);
   function tool<T extends z.ZodObject>(
