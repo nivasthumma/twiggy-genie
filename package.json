@@ -1,0 +1,21 @@
+{
+  "name": "twiggy-genie",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "seed": "node db/seed.ts",
+    "test": "tsc && node --test db/test.ts",
+    "verify": "node db/verify.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
+  }
+}

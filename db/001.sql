@@ -16,7 +16,7 @@ CREATE TABLE dishes (
   name text NOT NULL,
   veg_type text NOT NULL CHECK (veg_type IN ('veg','egg','nonveg')),
   jain_friendly boolean NOT NULL,
-  spice_level smallint NOT NULL CHECK (spice_level BETWEEN 1 AND 5),
+  spice_level smallint NOT NULL CHECK (spice_level BETWEEN 0 AND 5),
   allergens text[] NOT NULL,
   price integer NOT NULL CHECK (price > 0),
   prep_minutes integer NOT NULL CHECK (prep_minutes > 0),
