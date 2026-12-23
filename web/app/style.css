@@ -841,3 +841,78 @@ input {
     margin-top: 12px;
   }
 }
+
+.quick,
+.voice {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.voice {
+  margin-left: auto;
+  gap: 6px;
+}
+.voice [aria-pressed="true"],
+.voice [aria-label="Stop listening"] {
+  background: var(--wash);
+  color: var(--accent);
+}
+.quick button {
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
+.quick svg {
+  width: 16px;
+  height: 16px;
+}
+.groupItem {
+  width: 100%;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.modal [role="status"] {
+  color: var(--accent);
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+@media (max-width: 550px) {
+  .quick {
+    gap: 4px;
+  }
+  .quick button,
+  .chatTop .link {
+    font-size: 12px;
+    gap: 4px;
+    padding: 7px 6px;
+  }
+  .quick svg {
+    width: 14px;
+  }
+  .voice .icon {
+    height: 34px;
+    width: 34px;
+  }
+}
+@media (max-width: 380px) {
+  .quick svg,
+  .chatTop .link svg {
+    display: none;
+  }
+  .voice {
+    gap: 3px;
+  }
+  .filter {
+    padding: 7px;
+  }
+  .compose .between {
+    gap: 4px;
+  }
+}

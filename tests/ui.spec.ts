@@ -18,9 +18,22 @@ test("MCP, cart revisions, confirmation, tracking and history", async ({
   await expect(page.locator(".choices")).toHaveCount(0);
   await click(/Decrease/);
   await click(/Review order/);
+  const events = page.waitForResponse((r) =>
+    r.url().endsWith("/orders/events"),
+  );
   await click(/Confirm order/);
+  expect((await events).headers()["content-type"]).toContain(
+    "text/event-stream",
+  );
   await expect(page.locator(".now")).toHaveText("Order placed");
   await expect(page.locator(".now")).toHaveText("Accepted", { timeout: 42000 });
+  await expect(page.locator(".thread [aria-live]").last()).toHaveText(
+    "Accepted",
+  );
+  await page.getByText("My usual").click();
+  await expect(page.locator(".response").last()).toContainText(
+    "From your past orders",
+  );
   await page.reload();
   await click(/My orders/);
   await page.locator(".row").click();
@@ -122,4 +135,63 @@ test("changing preferences invalidates a substitute offer", async ({
     "preferences changed",
   );
   await expect(page.locator(".count")).toHaveText("0");
+});
+test("group link works in a separate browser context", async ({
+  page,
+  browser,
+}) => {
+  await page.getByText("Masala dosa", { exact: true }).click();
+  await expect(page.locator(".choices")).toBeVisible();
+  await page.getByText("Group", { exact: true }).click();
+  await page.getByText("Create group link").click();
+  const url = await page.getByLabel("Group link").inputValue();
+  await page.getByLabel("Close", { exact: true }).click();
+  const friend = await browser.newPage();
+  try {
+    await friend.goto(url);
+    await friend.getByText("View group menu").click({ timeout: 12000 });
+    await friend.locator(".groupItem").first().click({ timeout: 10000 });
+    await expect(friend.locator("dialog [role=status]")).toContainText("Added");
+    await expect(page.locator(".count")).toHaveText("2");
+    await expect(page.locator(".choices")).toHaveCount(0);
+  } finally {
+    await friend.close();
+  }
+});
+test("speech adapter drafts text and reads a response only when opted in", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    Object.defineProperty(window, "SpeechRecognition", {
+      value: class {
+        onresult: any;
+        onend: any;
+        start() {
+          this.onresult({
+            results: [[{ transcript: "mujhe do masala dosa order karo" }]],
+          });
+          this.onend();
+        }
+        abort() {}
+      },
+    });
+    Object.defineProperty(window.speechSynthesis, "speak", {
+      value: (u: SpeechSynthesisUtterance) =>
+        (document.body.dataset.said = u.text),
+    });
+  });
+  await page.getByLabel("Dictate message").click();
+  await expect(page.locator("textarea")).toHaveValue(
+    "mujhe do masala dosa order karo",
+  );
+  await expect(page.locator(".count")).toHaveText("0");
+  await page.getByLabel("Read replies aloud").click();
+  await page.getByLabel("Send message").click();
+  await expect(page.locator(".count")).toHaveText("2");
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-said",
+    /Order confirm karein/,
+  );
+  await page.getByText("For now", { exact: true }).click();
+  await expect(page.locator(".response").last()).toContainText("India time");
 });

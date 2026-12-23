@@ -19,7 +19,13 @@ for configuration. Local mode needs no hosted database or paid model key.
 
 [Phase 8 audit and walkthrough](AUDIT.md) covers M1–M6, optional features and release gaps.
 
-## Phase 8 local results
+## Phase 9 · Local feature demo
+
+See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migration 005. Deployment remains paused. [The Phase 8 audit](AUDIT.md) is a historical snapshot.
+
+## Phase 9 local results
+
+The production build, 40 backend tests, eight Chrome journeys and all eight MCP Inspector calls passed locally. Speech input and output used test doubles.
 
 Run `npm run eval` after setup. [Per-intent results](eval-results.json)
 cover all 40 records with local quantized MiniLM ranking and scripted approvals.
@@ -29,8 +35,8 @@ cover all 40 records with local quantized MiniLM ranking and scripted approvals.
 | Task success | 35/40 (87.5%) |
 | Detected constraint violations | 0 |
 | Mean tool calls per case | 6.60 |
-| Mean first reply | 575.45 ms |
-| Mean scenario latency | 609.58 ms |
+| Mean first reply | 340.18 ms |
+| Mean scenario latency | 372.23 ms |
 | External inference cost | $0 |
 
 Five cases had zero open menu items in their requested category. All five
@@ -132,3 +138,7 @@ generated with OpenAI image generation. Vercel deployment remains paused.
 Phase 8 — Codex audited the supplied brief and menu coverage, added version
 checks and clearer substitute consent, extended the evaluator and tests,
 and documented the local results and remaining submission gaps.
+
+Phase 9 — Codex implemented the six local features, migration 005 and automated
+coverage. Speech tests use browser API doubles. Real microphone and speaker
+behavior depends on the device, browser permissions and speech provider.

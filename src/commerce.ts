@@ -6,6 +6,8 @@ import {
   preflight,
   type Limits,
 } from "./guardrails.ts";
+import { fresh, digest } from "./auth.ts";
+import { setTimeout as delay } from "node:timers/promises";
 import { Router } from "express";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
@@ -176,7 +178,7 @@ export function service(db: Store, userId: string) {
         if ((await cart(tx, p)).items.length)
           throw new CommerceError("Empty cart before clearing constraints");
         await tx.query(
-          "UPDATE carts SET limits='{}',version=version+1 WHERE user_id=$1",
+          "UPDATE carts SET invite_hash=NULL,limits='{}',version=version+1 WHERE user_id=$1",
           [p.id],
         );
         return {};
@@ -303,9 +305,10 @@ export function service(db: Store, userId: string) {
           );
           validate(await cart(tx, p));
         }
-        await tx.query("UPDATE carts SET version=version+1 WHERE user_id=$1", [
-          p.id,
-        ]);
+        await tx.query(
+          "UPDATE carts SET invite_hash=CASE WHEN EXISTS (SELECT 1 FROM cart_items WHERE user_id=$1) THEN invite_hash END,version=version+1 WHERE user_id=$1",
+          [p.id],
+        );
         p.version++;
         return cart(tx, p);
       });
@@ -376,7 +379,7 @@ export function service(db: Store, userId: string) {
           ]);
         await tx.query("DELETE FROM cart_items WHERE user_id=$1", [p.id]);
         await tx.query(
-          "UPDATE carts SET limits='{}',version=version+1 WHERE user_id=$1",
+          "UPDATE carts SET invite_hash=NULL,limits='{}',version=version+1 WHERE user_id=$1",
           [p.id],
         );
         return order;
@@ -468,8 +471,82 @@ export function commerce(db: Store) {
   api.post("/orders", async (req, res) => {
     res.status(201).json(await service(db, res.locals.userId).place(req.body));
   });
-  api.get("/orders", async (_, res) => {
-    const id = res.locals.userId;
+  // An invitation grants add-only access to one existing single-restaurant cart.
+  api.post("/group", async (_, res) => {
+    const key = fresh();
+    const result = await db.query(
+      "UPDATE carts SET invite_hash=$1,invite_until=now()+interval '30 minutes' WHERE user_id=$2 AND EXISTS(SELECT 1 FROM cart_items WHERE user_id=$2) RETURNING invite_until",
+      [digest(key), res.locals.userId],
+    );
+    if (!result.rows.length)
+      throw new CommerceError("Add a dish before starting a group.");
+    res.json({ key });
+  });
+  api.delete("/group", async (_, res) => {
+    await db.query("UPDATE carts SET invite_hash=NULL WHERE user_id=$1", [
+      res.locals.userId,
+    ]);
+    res.sendStatus(204);
+  });
+  api.post("/group/menu", async (req, res) => {
+    const { key, dish_id } = z
+      .strictObject({
+        key: z.string().regex(/^[a-f0-9]{64}$/),
+        dish_id: dishId.optional(),
+      })
+      .parse(req.body);
+    const result = await db.transaction(async (tx) => {
+      const host = (
+        await tx.query<{ user_id: string }>(
+          "SELECT user_id FROM carts WHERE invite_hash=$1",
+          [digest(key)],
+        )
+      ).rows[0];
+      if (!host) throw new CommerceError("Invitation expired or closed", 404);
+      const p = await customer(tx, host.user_id);
+      if (
+        !(
+          await tx.query(
+            "SELECT 1 FROM carts WHERE user_id=$1 AND invite_hash=$2 AND invite_until>clock_timestamp()",
+            [p.id, digest(key)],
+          )
+        ).rows.length
+      )
+        throw new CommerceError("Invitation expired or closed", 404);
+      const current = await cart(tx, p);
+      if (!current.items.length)
+        throw new CommerceError("This group has closed");
+      const member = (
+        await tx.query<Pick<Customer, "diet" | "allergens" | "limits">>(
+          "SELECT diet,allergens,limits FROM profiles JOIN carts ON profiles.id=carts.user_id WHERE profiles.id=$1",
+          [res.locals.userId],
+        )
+      ).rows[0];
+      // Borrow the transaction so checkout cannot race a guest addition.
+      const owner = service(
+        { query: tx.query.bind(tx), transaction: (fn) => fn(tx) },
+        p.id,
+      );
+      const menu = await owner.lookup({}, current.items[0].restaurant_id);
+      if (Array.isArray(menu)) throw new CommerceError("Menu unavailable");
+      const items = menu.items
+        .filter(
+          (d) =>
+            compatible(member, d) &&
+            current.total + d.price <= (p.limits.max_total ?? Infinity),
+        )
+        .map(({ id, name, price }) => ({ id, name, price }));
+      if (dish_id) {
+        if (!items.some((d) => d.id === dish_id))
+          throw new CommerceError("Dish unavailable for this group");
+        await owner.edit("post", { dish_id, quantity: 1 });
+        return { added: true };
+      }
+      return { items, city: p.city };
+    });
+    res.json(result);
+  });
+  async function historyFor(id: string) {
     const orders = await db.query<{
       id: string;
       status: string;
@@ -489,7 +566,39 @@ export function commerce(db: Store) {
       else
         history.push({ ...order, ...(await service(db, id).order(order.id)) });
     }
-    res.json(history);
+    return history;
+  }
+  api.get("/orders", async (_, res) => {
+    res.json(await historyFor(res.locals.userId));
+  });
+  api.get("/orders/events", async (_, res) => {
+    res.set({
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-store, no-transform",
+      "X-Accel-Buffering": "no",
+    });
+    const start = Date.now();
+    let last = "";
+    while (!res.destroyed && Date.now() - start < 24000) {
+      if (
+        !(
+          await db.query(
+            "SELECT 1 FROM sessions WHERE digest=$1 AND expires_at>now()",
+            [res.locals.digest],
+          )
+        ).rows.length
+      )
+        break;
+      const orders = await historyFor(res.locals.userId);
+      const payload = JSON.stringify(orders);
+      if (payload !== last) res.write("data: " + payload + "\n\n");
+      else res.write(": heartbeat\n\n");
+      last = payload;
+      if (!orders.some((o) => !["DELIVERED", "CANCELLED"].includes(o.status)))
+        break;
+      await delay(2500);
+    }
+    res.end();
   });
   api.get("/orders/:id", async (req, res) => {
     res.json(await service(db, res.locals.userId).order(req.params.id));

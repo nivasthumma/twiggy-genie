@@ -1,0 +1,128 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { PGlite } from "@electric-sql/pglite";
+import { seed, readData } from "../db/data.ts";
+import { createApp } from "./app.ts";
+import { mealAt, normalizeRequest } from "./conversation.ts";
+import { preflight } from "./guardrails.ts";
+
+test("India dayparts and conservative Hinglish commands", () => {
+  for (const [time, name] of [
+    ["00:30", "breakfast"],
+    ["05:30", "lunch"],
+    ["10:30", "evening snack"],
+    ["13:30", "dinner"],
+    ["17:30", "late-night meal"],
+  ])
+    assert.equal(mealAt(new Date("2026-01-01T" + time + "Z")).name, name);
+  assert.equal(normalizeRequest("haan mat karo"), "no");
+  assert.notEqual(normalizeRequest("haan lekin ruko"), "yes");
+  const limits = preflight(
+    normalizeRequest("mujhe masala dosa 300 se kam bina moongfali ke"),
+    0,
+  ).limits;
+  assert.equal(limits?.max_total, 299);
+  assert(limits?.allergens?.includes("peanut"));
+});
+
+test("group ordering and private memory over authenticated HTTP", async (t) => {
+  delete process.env.GENIE_LLM_URL;
+  const db = new PGlite();
+  await seed(db, readData(".local/source.zip"));
+  const server = (await createApp(db)).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => {
+    server.close();
+    await db.close();
+  });
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  const base = "http://127.0.0.1:" + address.port + "/api/";
+  async function request(
+    path: string,
+    key = "",
+    body?: object,
+    status = 200,
+    method = body ? "POST" : "GET",
+  ) {
+    const res = await fetch(base + path, {
+      method,
+      headers: {
+        Authorization: "Bearer " + key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    const value = res.status === 204 ? null : await res.json();
+    assert.equal(
+      res.status,
+      status,
+      path + JSON.stringify(value).slice(0, 200),
+    );
+    return value;
+  }
+  const profile = {
+    diet: "veg",
+    city: "Bengaluru",
+    budget: 1500,
+    allergens: [],
+  };
+  const host = (await request("eval/token", "", profile)).token;
+  const guest = (await request("eval/token", "", profile)).token;
+  const say = (message: string, key = host) =>
+    request("chat", key, { message });
+  await request("group", host, {}, 409);
+  const initial = await say("mujhe do masala dosa order kar do");
+  assert.equal(initial.kind, "preview", JSON.stringify(initial));
+  assert.equal(initial.cart.items[0].quantity, 2);
+  assert.equal((await say("isko ek kar do")).cart.items[0].quantity, 1);
+  const { key } = await request("group", host, {});
+  await request("group/menu", "", { key }, 401);
+  await request("group/menu", guest, { key, dish_id: "D9999" }, 409);
+  const menu = await request("group/menu", guest, { key });
+  assert(menu.items.length);
+  assert(!("address" in menu));
+  const dish_id = initial.cart.items[0].dish_id;
+  const restricted = (
+    await request("eval/token", "", {
+      ...profile,
+      allergens: ["unrecognized allergen"],
+    })
+  ).token;
+  assert.equal(
+    (await request("group/menu", restricted, { key })).items.length,
+    0,
+  );
+  await request("group/menu", restricted, { key, dish_id }, 409);
+  const preview = await request("orders/preview", host, {});
+  await request(
+    "orders",
+    guest,
+    { confirmation_id: preview.confirmation_id, confirmed: true },
+    409,
+  );
+  await request("group/menu", guest, { key, dish_id });
+  assert.equal((await request("cart", guest)).total, 0);
+  assert.equal((await say("haan")).kind, "rejected");
+  assert.equal((await say("review order")).cart.items[0].quantity, 2);
+  assert.equal((await say("haan ji")).kind, "placed");
+  await request("group/menu", guest, { key }, 404);
+  assert.equal((await say("my usual", guest)).kind, "clarify");
+  const memory = await say("mera usual");
+  assert.equal(memory.suggestion.id, dish_id);
+  assert.equal((await request("cart", host)).total, 0);
+  assert.equal((await say("mera order kahan hai")).kind, "tracking");
+  assert.equal((await say("cancel order")).kind, "cancelled");
+  assert.equal((await say("my usual")).kind, "clarify");
+  const now = await say("abhi kya khau");
+  assert.equal(now.kind, "alternative");
+  assert.match(now.message, /India time/);
+  await say("choose alternative");
+  const old = await request("group", host, {});
+  await request("group", host, undefined, 204, "DELETE");
+  await request("group/menu", guest, old, 404);
+  const expired = await request("group", host, {});
+  await db.query("UPDATE carts SET invite_until=now()-interval '1 minute'");
+  await request("group/menu", guest, expired, 404);
+});

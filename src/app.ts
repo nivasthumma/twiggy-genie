@@ -42,6 +42,10 @@ export async function createApp(db:Store, migrate=true) {
       await tx.exec(readFileSync(new URL('../db/004.sql',import.meta.url),'utf8'))
       await tx.exec('INSERT INTO migrations VALUES (4)')
     }
+    if(!(await tx.query('SELECT version FROM migrations WHERE version=5')).rows.length){
+      await tx.exec(readFileSync(new URL('../db/005.sql',import.meta.url),'utf8'))
+      await tx.exec('INSERT INTO migrations VALUES (5)')
+    }
   })
   const app = express()
   app.disable('x-powered-by')
@@ -101,7 +105,7 @@ export async function createApp(db:Store, migrate=true) {
       const result = await tx.query(`UPDATE profiles SET city=$1,diet=$2,allergens=$3,
         budget=$4,address=$5,lat=$6,lng=$7 WHERE id=$8 RETURNING ${columns}`,
         [...fields(p),res.locals.userId])
-      await tx.query('UPDATE carts SET version=version+1 WHERE user_id=$1',[res.locals.userId])
+      await tx.query('UPDATE carts SET invite_hash=NULL,version=version+1 WHERE user_id=$1',[res.locals.userId])
       return result.rows[0]
     })
     res.json(updated)

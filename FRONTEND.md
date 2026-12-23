@@ -25,7 +25,7 @@ The UI displays the server total, ETA and eligibility. Editing a quantity invali
 
 **Where does tracking come from?**
 
-GET /api/orders uses the authenticated user ID and returns the 20 most recent orders. Active orders go through the existing status service. The UI polls every four seconds while at least one listed order is active. The server derives progress from elapsed time in 30-second stages. Cancellation closes when preparation starts, even if a slow client still shows a button.
+GET /api/orders uses the authenticated user ID and returns the 20 most recent orders. Active orders go through the existing status service. The browser subscribes to GET /api/orders/events while listed orders are active. The server checks for changes every 2.5 seconds, sends updates through SSE and ends each stream after about 24 seconds. The client reconnects while tracking remains active. The server derives progress from elapsed time in 30-second stages. Cancellation closes when preparation starts, even if a slow client still shows a button.
 
 **What survives refresh?**
 

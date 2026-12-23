@@ -1,4 +1,6 @@
 "use client";
+import { Voice, Group, streamOrders } from "./extras";
+import { UsersRound, History, Sunrise } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -126,6 +128,10 @@ export default function Page() {
     locked = useRef(false),
     thread = useRef<HTMLDivElement>(null),
     input = useRef<HTMLTextAreaElement>(null);
+  const [invite, setInvite] = useState(""),
+    [link, setLink] = useState(""),
+    [spoken, setSpoken] = useState(false),
+    [trackingError, setTrackingError] = useState("");
   const latest = orders[0];
   const quantity = cart.items.reduce((n, i) => n + i.quantity, 0);
   const open = (name: string) => {
@@ -137,6 +143,10 @@ export default function Page() {
   };
   const reset = () => {
     token.current = "";
+    setInvite("");
+    setLink("");
+    setSpoken(false);
+    window.speechSynthesis?.cancel();
     sessionStorage.removeItem("twiggy");
     setAccount(false);
     setCart(empty);
@@ -201,20 +211,64 @@ export default function Page() {
       void run(() => refresh(value));
     }
   }, []);
+  const activeIds = orders
+    .filter(active)
+    .map((o) => o.id)
+    .join(",");
   useEffect(() => {
-    if (!orders.some(active)) return;
-    const id = setInterval(async () => {
-      const t = token.current;
-      if (!t || locked.current) return;
-      try {
-        const updated = await api<Order[]>("orders", t);
-        if (t === token.current && !locked.current) setOrders(updated);
-      } catch {
-        setError("Tracking interrupted. Refresh to reconnect.");
+    const join = () => {
+      const key = location.hash.match(/^#group=([a-f0-9]{64})$/)?.[1];
+      if (key) {
+        setInvite(key);
+        setPanel("group");
+        history.replaceState(null, "", location.pathname);
       }
-    }, 4000);
+    };
+    join();
+    window.addEventListener("hashchange", join);
+    return () => window.removeEventListener("hashchange", join);
+  }, []);
+  useEffect(() => {
+    setTrackingError("");
+    if (!activeIds) return;
+    const ctrl = new AbortController(),
+      t = token.current;
+    void streamOrders(
+      t,
+      ctrl.signal,
+      (next) => {
+        if (token.current === t && !locked.current) setOrders(next);
+      },
+      setTrackingError,
+    );
+    return () => ctrl.abort();
+  }, [activeIds]);
+  useEffect(() => {
+    if (!link) return;
+    const t = token.current;
+    const id = setInterval(async () => {
+      if (locked.current) return;
+      try {
+        const c = await api<Cart>("cart", t);
+        if (
+          token.current === t &&
+          !locked.current &&
+          c.version > cart.version
+        ) {
+          setCart(c);
+          setAction(false);
+        }
+      } catch {
+        setLink("");
+        setError("Could not refresh group cart. Check your connection.");
+      }
+    }, 2500);
     return () => clearInterval(id);
-  }, [orders]);
+  }, [link, cart.version]);
+  useEffect(() => {
+    if (!quantity) setLink("");
+  }, [quantity]);
+
   useEffect(() => {
     const el = thread.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -239,6 +293,16 @@ export default function Page() {
           { ...turn, trace: result.trace, text: result.message, reply: result },
         ]);
         if (result.cart) setCart(result.cart);
+        if (spoken && window.speechSynthesis) {
+          try {
+            const speech = new SpeechSynthesisUtterance(result.message);
+            speech.lang = "en-IN";
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(speech);
+          } catch {
+            setError("Speech playback unavailable.");
+          }
+        }
         setAction(true);
         await refresh(t);
       } catch (e) {
@@ -290,6 +354,7 @@ export default function Page() {
         "PUT",
       );
       setAction(false);
+      setLink("");
       await refresh(t);
       setPanel("");
     });
@@ -423,9 +488,31 @@ export default function Page() {
           {page === "chat" ? (
             <>
               <div className="chatTop">
-                <div className="online">
-                  <span />
-                  Genie assistant
+                <div className="quick">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => send("Suggest for now")}
+                  >
+                    <Sunrise />
+                    For now
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => send("My usual")}
+                  >
+                    <History />
+                    My usual
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => open("group")}
+                  >
+                    <UsersRound />
+                    Group
+                  </button>
                 </div>
                 <button
                   className="link"
@@ -436,8 +523,9 @@ export default function Page() {
                   New chat
                 </button>
               </div>
+              {trackingError && <div role="alert">{trackingError}</div>}
               {latest && active(latest) && (
-                <button className="live" onClick={goOrders}>
+                <button aria-live="polite" className="live" onClick={goOrders}>
                   <Truck />
                   {labels[latest.status]} · Track order
                   <ChevronRight />
@@ -509,6 +597,14 @@ export default function Page() {
                                   setFocus(r.order!.id);
                                 }}
                               >
+                                <span aria-live="polite">
+                                  {
+                                    labels[
+                                      orders.find((o) => o.id === r.order?.id)
+                                        ?.status ?? ""
+                                    ]
+                                  }
+                                </span>{" "}
                                 View order <ChevronRight />
                               </button>
                             )}
@@ -554,6 +650,14 @@ export default function Page() {
                     >
                       <SlidersHorizontal /> Preferences
                     </button>
+                    <Voice
+                      draft={draft}
+                      write={setDraft}
+                      notify={setError}
+                      busy={busy}
+                      spoken={spoken}
+                      toggle={setSpoken}
+                    />
                     <button
                       type="submit"
                       className="send"
@@ -625,6 +729,7 @@ export default function Page() {
           title={
             (
               {
+                group: "Group order",
                 settings: "Your preferences",
                 account: account ? "Your account" : "Welcome to Twiggy",
                 cart: "Order overview",
@@ -640,6 +745,24 @@ export default function Page() {
               {tracking}
               {basket}
               {prefs}
+            </>
+          )}
+          {panel === "group" && (
+            <>
+              <Group
+                guest={guest}
+                invite={invite}
+                link={link}
+                setLink={setLink}
+                busy={busy}
+                run={run}
+                hasItems={!!quantity}
+              />
+              {invite && (
+                <button className="link wide" onClick={() => setInvite("")}>
+                  Leave invitation
+                </button>
+              )}
             </>
           )}
           {panel === "settings" && (

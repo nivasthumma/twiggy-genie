@@ -1,3 +1,4 @@
+import { mealAt, normalizeRequest } from "./conversation.ts";
 import { refine } from "./planner.ts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -117,6 +118,10 @@ async function turn(
       (typeof schemas)[N]
     >;
   }
+  const hinglish =
+    /\b(mujhe|karo|chahiye|mera|dikhao|haan|nahi|isko|teekha|bina|rupaye|khau|kar do)\b/i.test(
+      text,
+    );
   const reply = (
     kind: string,
     message: string,
@@ -144,15 +149,12 @@ async function turn(
         (p.estimated_location ? " using your city location" : "") +
         "." +
         flags +
-        " Confirm this order?",
+        (hinglish ? " Order confirm karein?" : " Confirm this order?"),
       { cart: p },
     );
   }
   try {
-    const s = text
-      .trim()
-      .toLowerCase()
-      .replace(/[.!?]+$/, "");
+    const s = normalizeRequest(text);
     const yes = /^(yes|confirm|yes please|place it|haan|हाँ)$/.test(s);
     if (yes) {
       const p = state.pending;
@@ -176,9 +178,15 @@ async function turn(
         });
         state.order = placed.id;
         delete state.limits;
-        return reply("placed", "Order placed for ₹" + placed.total + ".", {
-          order: placed,
-        });
+        return reply(
+          "placed",
+          (hinglish ? "Order place ho gaya, ₹" : "Order placed for ₹") +
+            placed.total +
+            ".",
+          {
+            order: placed,
+          },
+        );
       } catch (error) {
         if (
           error instanceof Rejected &&
@@ -207,7 +215,12 @@ async function turn(
       (pending && s === "cancel")
     ) {
       delete state.offer;
-      return reply("declined", "I stopped checkout. Your cart is unchanged.");
+      return reply(
+        "declined",
+        hinglish
+          ? "Checkout rok diya. Cart mein koi badlav nahi hua."
+          : "I stopped checkout. Your cart is unchanged.",
+      );
     }
     if (
       /^(cancel (?:my |the )?(?:last )?order|cancel it|cancel karo)$/.test(s)
@@ -229,19 +242,90 @@ async function turn(
       const order = await call("track_order", { order_id: state.order });
       return reply(
         "tracking",
-        "Order status is " + order.status.replaceAll("_", " ") + ".",
+        (hinglish ? "Aapka order abhi " : "Order status is ") +
+          order.status.replaceAll("_", " ") +
+          ".",
         { order },
       );
     }
     const cart = await call("view_cart");
     if (/^(view |show |show my |my )?cart$/.test(s))
-      return reply("cart", "Your cart totals ₹" + cart.total + ".", { cart });
+      return reply(
+        "cart",
+        (hinglish ? "Aapke cart ka total ₹" : "Your cart totals ₹") +
+          cart.total +
+          ".",
+        { cart },
+      );
     if (/^(preview|checkout|preview order|review order)$/.test(s))
       return cart.items.length
         ? await preview()
         : ask("Your cart is empty. What would you like?");
     const offer = state.offer;
     delete state.offer;
+    if (s === "my usual" || s === "order my usual" || s === "suggest for now") {
+      const meal = mealAt(new Date());
+      const usual = s !== "suggest for now";
+      const restaurant = cart.items[0]?.restaurant_id;
+      const previous = usual
+        ? (
+            await db.query<{ dish_id: string; restaurant_id: string }>(
+              `
+        SELECT i.dish_id,d.restaurant_id FROM orders o JOIN order_items i ON o.id=i.order_id
+        JOIN dishes d ON d.id=i.dish_id JOIN restaurants r ON d.restaurant_id=r.id JOIN profiles p ON p.id=o.user_id
+        WHERE o.user_id=$1 AND o.status<>'CANCELLED' AND p.city=r.city AND r.is_open
+        GROUP BY i.dish_id,d.restaurant_id ORDER BY count(*) DESC,max(o.created_at) DESC,i.dish_id LIMIT 10`,
+              [user],
+            )
+          ).rows
+        : [];
+      if (usual && !previous.length)
+        return ask(
+          "No past orders in this city yet. What would you like to try?",
+        );
+      const { restaurants } = await call("search_restaurants", {});
+      const ids = new Set(
+        restaurants
+          .filter((r) => !restaurant || r.id === restaurant)
+          .map((r) => r.id),
+      );
+      const menus = usual
+        ? [
+            ...new Set(
+              previous.map((d) => d.restaurant_id).filter((id) => ids.has(id)),
+            ),
+          ]
+        : [...ids];
+      let pick: Dish | undefined;
+      const candidates = new Map<string, Dish>();
+      for (const id of menus) {
+        const { items } = await call("get_menu", { restaurant_id: id });
+        for (const d of items)
+          if (cart.total + d.price <= (cart.limits?.max_total ?? Infinity))
+            candidates.set(d.id, d);
+        if (usual)
+          pick = previous.map((d) => candidates.get(d.dish_id)).find(Boolean);
+        else
+          pick = [...candidates.values()].find((d) => meal.match.test(d.name));
+        if (pick && (!usual || pick.id === previous[0]?.dish_id)) break;
+      }
+      if (!pick && !usual) pick = candidates.values().next().value;
+      if (!pick)
+        return ask(
+          "No eligible match with your current preferences. What else would you like?",
+        );
+      state.offer = { dish: pick, quantity: 1, version: cart.version };
+      return reply(
+        "alternative",
+        (usual
+          ? "From your past orders"
+          : "For " + meal.name + " (India time)") +
+          ", try " +
+          line(pick) +
+          ". Say “choose alternative” to add one for review.",
+        { suggestion: pick, quantity: 1 },
+      );
+    }
     const decision = await service(db, user).preflight(s);
     let limits = tighten(
       tighten(cart.limits, state.limits ?? {}),
