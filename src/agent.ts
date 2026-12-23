@@ -27,7 +27,7 @@ type State = {
   pending?: Preview;
   second?: boolean;
   order?: string;
-  offer?: { dish: Dish; quantity: number };
+  offer?: { dish: Dish; quantity: number; version: number };
   limits?: Limits;
 };
 type Event = {
@@ -61,7 +61,7 @@ function planner(text: string) {
     .replace(/\bdosas\b/g, "dosa");
   const restaurant = lower.match(/\bfrom\s+([^,.!?]+?)(?=,|$)/)?.[1];
   const dish = lower.match(
-    /\b(?:(?:chicken|paneer|egg|veg|mutton)(?: dum)? biryani|(?:egg|schezwan) fried rice|prawn curry|(?:mysore )?(?:masala )?dosa|paneer butter masala|butter chicken|paneer tikka|biryani|paneer|chicken|idli|sambar|prawn|salad|dal|paratha|rasmalai|brownie|chikki|gulab jamun|noodles|thali|vada|khichdi|egg|fish)\b/,
+    /\b(?:(?:chicken|paneer|egg|veg|mutton)(?: dum)? biryani|(?:egg|schezwan) fried rice|prawn curry|(?:mysore )?(?:masala )?dosa|paneer butter masala|butter chicken|paneer tikka|biryani|paneer|chicken|idli|sambar|prawn|salad|dal|paratha|rasmalai|(?:chocolate )?brownie|(?:peanut )?chikki|fruit custard|gulab jamun|noodles|thali|vada|khichdi|egg|fish)\b/,
   )?.[0];
   const cuisine = lower.match(
     /\b(chinese|south indian|north indian|street food|seafood|healthy|desserts?)\b/,
@@ -156,6 +156,10 @@ async function turn(
     const yes = /^(yes|confirm|yes please|place it|haan|हाँ)$/.test(s);
     if (yes) {
       const p = state.pending;
+      if (!p && state.offer)
+        return ask(
+          "Nothing has been added. Would you like to say “choose alternative” to review the substitute first?",
+        );
       if (!p)
         return ask(
           "There is no active order preview. What would you like to review?",
@@ -314,6 +318,10 @@ async function turn(
     const accept =
       offer &&
       /^(?:choose|add|take) (?:the )?(?:alternative|suggestion|that)$/.test(s);
+    if (accept && offer.version !== cart.version)
+      return ask(
+        "Your cart or preferences changed. What would you like me to search for again?",
+      );
     if (!swap && !accept) {
       try {
         limits = await refine(plan, text, limits);
@@ -416,10 +424,13 @@ async function turn(
             !dessert.test(d.name)),
       );
       const alternative = !valid.length || needsSelection;
-      if (!valid.length && plan.cuisine === "Desserts")
+      if (
+        !valid.length &&
+        (plan.cuisine === "Desserts" || dessert.test(plan.q ?? ""))
+      )
         return reply(
           "refuse",
-          "No dessert matched your restrictions and price. Would you like to change the price limit?",
+          "No matching dessert is available from open restaurants in your city. I kept your cart and restrictions unchanged. Would you like to search another food category?",
         );
       const list = valid.length
         ? valid
@@ -448,17 +459,27 @@ async function turn(
           !plan.spicy &&
           !/\b(lunch|dinner|breakfast|food|meal|snack|sweet|hungry)\b/.test(s))
       ) {
-        state.offer = { dish: chosen, quantity };
+        // Preflight may have persisted stricter limits and advanced the version.
+        const snapshot = await call("view_cart");
+        state.offer = { dish: chosen, quantity, version: snapshot.version };
         return reply(
           "alternative",
-          (!valid.length ? "No exact match. " : "") +
+          (!valid.length
+            ? "No matching " +
+              (plan.q && !s.includes("from ") ? plan.q : "dish") +
+              " is available from open restaurants in your city under these restrictions. Your cart is unchanged. "
+            : "") +
             "I can offer " +
             quantity +
             " × " +
             line(chosen) +
             " (₹" +
             quantity * chosen.price +
-            " total) within the listed restrictions. Say “choose alternative” to add it.",
+            " subtotal). " +
+            (cart.total + quantity * chosen.price > 2000
+              ? "The new total will require two approvals. "
+              : "") +
+            "Say “choose alternative” to add it for review.",
           { suggestion: chosen, quantity },
         );
       }

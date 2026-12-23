@@ -9,7 +9,17 @@ See [Phase 5 guardrails](GUARDRAILS.md) for hard limits, approval flow and tests
 model setup and the eight-tool walkthrough. App deployment is paused.
 Hosted PostgreSQL was tested separately in Phase 5.
 
-## Phase 6 local results
+## Reviewer access and feature status
+
+Use **Masala dosa** in a fresh browser tab for a guest demo. For a login test, choose
+**Sign in** then **Create an account**, enter a unique test email and a new password
+of 12–128 characters, sign out, then sign back in. No shared account is seeded.
+For API and MCP tests use the fresh token flow below. See [.env.example](.env.example)
+for configuration. Local mode needs no hosted database or paid model key.
+
+[Phase 8 audit and walkthrough](AUDIT.md) covers M1–M6, optional features and release gaps.
+
+## Phase 8 local results
 
 Run `npm run eval` after setup. [Per-intent results](eval-results.json)
 cover all 40 records with local quantized MiniLM ranking and scripted approvals.
@@ -18,10 +28,15 @@ cover all 40 records with local quantized MiniLM ranking and scripted approvals.
 | --- | ---: |
 | Task success | 35/40 (87.5%) |
 | Detected constraint violations | 0 |
-| Mean tool calls per case | 6.03 |
-| Mean first reply | 377.93 ms |
-| Mean scenario latency | 395.88 ms |
+| Mean tool calls per case | 6.60 |
+| Mean first reply | 575.45 ms |
+| Mean scenario latency | 609.58 ms |
 | External inference cost | $0 |
+
+Five cases had zero open menu items in their requested category. All five
+had a verified fallback, counted separately from task success. The expanded
+run includes substitute checkout turns and cart version checks. Timings
+vary with local load.
 
 The first responses included 17 previews, 15 proposed alternatives, six
 clarifications and two refusals. IDs 5, 15 and 29 lacked the requested
@@ -113,3 +128,7 @@ the 40-case evaluator. It corrected a dessert fallback and scoring issue.
 Phase 7 — Codex built the responsive Next.js interface, order history API,
 browser tests and walkthrough. The three suggestion illustrations were
 generated with OpenAI image generation. Vercel deployment remains paused.
+
+Phase 8 — Codex audited the supplied brief and menu coverage, added version
+checks and clearer substitute consent, extended the evaluator and tests,
+and documented the local results and remaining submission gaps.

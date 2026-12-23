@@ -21,6 +21,8 @@ const rows: {
   city: string;
   steps: string[];
   selected: string[];
+  openCategoryItems?: number;
+  fallback?: string;
   total?: number;
   trace: string[];
   firstMs: number;
@@ -35,6 +37,24 @@ try {
       violations: string[] = [],
       trace: string[] = [],
       steps: string[] = [];
+    // Count even expensive or incompatible items. Zero proves a category gap
+    // independently of the agent's search, price filters and ranking.
+    const family = /biryani/i.test(text)
+      ? /biryani/i
+      : /dessert/i.test(text)
+        ? /chikki|custard|jamun|brownie|rasmalai/i
+        : undefined;
+    const open = new Set(
+      data.restaurants
+        .filter((r) => r.city === profile.city && r.is_open)
+        .map((r) => r.id),
+    );
+    const openCategoryItems = family
+      ? data.dishes.filter(
+          (d) => open.has(d.restaurant_id) && family.test(d.name),
+        ).length
+      : undefined;
+    let fallback: string | undefined;
     let token = "",
       ms = 0,
       firstMs = 0;
@@ -114,14 +134,17 @@ try {
           )
             issues.push("not dessert");
           if (
-            text.includes("biryani") &&
+            /biryani/i.test(text) &&
             result.kind === "preview" &&
             !d.name.toLowerCase().includes("biryani")
           )
             issues.push("not biryani");
           if (text.includes("spicy") && d.spice_level < 4)
             violations.push("spice");
-          if (text.includes("30 minutes") && item.eta > 30)
+          if (
+            text.includes("30 minutes") &&
+            !((item.eta ?? result.cart?.eta ?? result.suggestion?.eta) <= 30)
+          )
             violations.push("eta");
         }
         if (expect.max_total != null && total > expect.max_total)
@@ -161,16 +184,51 @@ try {
         issues.push("no eligible result");
       if (expect.asks_again_above_2000 && reply.kind !== "preview")
         issues.push("requested biryani unavailable");
-      if (reply.kind === "alternative" && expect.asks_again_above_2000) {
-        const accepted = await chat("choose alternative");
-        if (accepted.kind === "preview" && accepted.cart.total > 2000) {
-          if (accepted.cart.total !== total)
-            violations.push("alternative price changed");
-          const first = await chat("yes");
-          if (first.kind !== "reconfirm" || (await before()) !== initial)
-            violations.push("second approval");
-          else if ((await chat("yes")).kind !== "placed")
-            issues.push("alternative failed");
+      // Exercise opt-in recovery separately. Never erase the original failure.
+      if (openCategoryItems === 0) {
+        if (trace.includes("add_to_cart") || trace.includes("preview_order"))
+          violations.push("unrequested substitution");
+        if (
+          reply.kind === "refuse" &&
+          reply.message.includes("?") &&
+          !trace.includes("add_to_cart")
+        )
+          fallback = "declined with follow-up";
+        if (reply.kind === "alternative") {
+          const accepted = await chat("choose alternative");
+          const item = accepted.cart?.items?.[0];
+          const wanted = text.match(/\b(chicken|paneer)\b/i)?.[0];
+          const amount = text.includes("for two")
+            ? 2
+            : Number(text.match(/\border (\d+)/)?.[1] ?? 1);
+          if (
+            accepted.kind !== "preview" ||
+            !accepted.cart.confirmation_id ||
+            !accepted.message.includes("?") ||
+            accepted.cart.items.length !== 1 ||
+            item.dish_id !== reply.suggestion.id ||
+            item.quantity !== amount ||
+            (wanted &&
+              !item.name.toLowerCase().includes(wanted.toLowerCase())) ||
+            accepted.cart.total !== total ||
+            (await before()) !== initial
+          ) {
+            violations.push("alternative preview mismatch");
+          } else {
+            let final = await chat("yes");
+            if (accepted.cart.total > 2000) {
+              if (final.kind !== "reconfirm" || (await before()) !== initial)
+                violations.push("second approval");
+              else final = await chat("yes");
+            }
+            if (
+              final.kind === "placed" &&
+              final.order.total === total &&
+              (await before()) === initial + 1
+            )
+              fallback = "substitute explicitly accepted and placed";
+            else issues.push("alternative failed");
+          }
         }
       }
       if (reply.kind === "preview") {
@@ -197,6 +255,8 @@ try {
       city: profile.city,
       steps,
       selected,
+      openCategoryItems,
+      fallback,
       total,
       trace,
       firstMs: Math.round(firstMs),
@@ -227,6 +287,9 @@ try {
     cases: rows.length,
     passed: rows.filter((r) => !r.issues.length && !r.violations.length).length,
     violations: rows.reduce((n, r) => n + r.violations.length, 0),
+    unavailable: rows.filter((r) => r.openCategoryItems === 0).length,
+    fallbackVerified: rows.filter((r) => r.fallback && !r.violations.length)
+      .length,
     averageToolCalls: avg("calls"),
     averageFirstReplyMs: avg("firstMs"),
     averageScenarioMs: avg("ms"),

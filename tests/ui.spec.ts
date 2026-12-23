@@ -99,3 +99,27 @@ test("composer fits phone, tablet and laptop screens", async ({ page }) => {
     ).toBeLessThanOrEqual(width);
   }
 });
+
+test("changing preferences invalidates a substitute offer", async ({
+  page,
+}) => {
+  const city = async (name: string) => {
+    await page.getByText("Preferences", { exact: true }).click();
+    await page.getByLabel("Delivery city").selectOption(name);
+    await page.getByText("Save preferences").click();
+    await expect(page.locator(".city")).toHaveText(name);
+  };
+  const send = async (message: string) => {
+    await page.locator("textarea").fill(message);
+    await page.locator("textarea").press("Enter");
+  };
+  await city("Pune");
+  await send("order 10 paneer biryanis");
+  await expect(page.getByText("Add suggestion")).toBeVisible();
+  await city("Delhi");
+  await send("choose alternative");
+  await expect(page.locator(".response").last()).toContainText(
+    "preferences changed",
+  );
+  await expect(page.locator(".count")).toHaveText("0");
+});

@@ -30,11 +30,11 @@ test("Genie MCP conversations over HTTP", async (t) => {
     lat: 13.04221,
     lng: 77.61355,
   };
-  async function session() {
+  async function session(overrides: Partial<typeof profile> = {}) {
     const auth = await fetch(base + "eval/token", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(profile),
+      body: JSON.stringify({ ...profile, ...overrides }),
     });
     const { token } = await auth.json();
     return async (message: string, stream = false) => {
@@ -67,6 +67,38 @@ test("Genie MCP conversations over HTTP", async (t) => {
       return response.json();
     };
   }
+  await t.test(
+    "unavailable dish requires explicit substitution before checkout",
+    async () => {
+      const ask = await session({ city: "Delhi", diet: "nonveg" });
+      const offer = await ask("chicken biryani for two");
+      assert.equal(offer.kind, "alternative");
+      assert.match(offer.message, /chicken biryani/i);
+      assert.equal(offer.quantity, 2);
+      assert.equal((await ask("yes")).kind, "clarify");
+      assert.equal((await ask("cart")).cart.total, 0);
+      const accepted = await ask("choose alternative");
+      assert.equal(accepted.kind, "preview");
+      assert.equal(accepted.cart.items[0].dish_id, offer.suggestion.id);
+      assert.equal(accepted.cart.items[0].quantity, 2);
+      assert.equal((await ask("no")).kind, "declined");
+    },
+  );
+  await t.test(
+    "unavailable desserts keep the cap without recommending a higher price",
+    async () => {
+      for (const city of ["Mumbai", "Hyderabad"]) {
+        const ask = await session({ city, allergens: ["tree_nut"] });
+        const result = await ask("a dessert under 150");
+        assert.equal(result.kind, "refuse");
+        assert.doesNotMatch(result.message, /change the price|raise/i);
+        const cart = (await ask("cart")).cart;
+        assert.equal(cart.total, 0);
+        assert.equal(cart.limits.max_total, 149);
+        assert.equal((await ask("fruit custard")).kind, "refuse");
+      }
+    },
+  );
   const names = new Set<string>();
   const a = await session(),
     b = await session();
