@@ -5,3 +5,8 @@ node_modules/
 *.zip
 *.log
 .vercel/
+.next/
+web/next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/

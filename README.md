@@ -1,6 +1,7 @@
 # Twiggy Genie
 
-Local TypeScript and PostgreSQL data layer with an Express authentication and profile API.
+Next.js food ordering assistant with a TypeScript agent, eight MCP tools, Express and PostgreSQL.
+See the [frontend demo and AI walkthrough](FRONTEND.md). After setup run `npm start` and `npm run dev` in separate terminals.
 See [Commerce API and PowerShell demo](COMMERCE.md) for search, carts, checkout and tracking.
 The [MCP connection guide](MCP.md) covers all eight tools and Inspector tests.
 See [Phase 5 guardrails](GUARDRAILS.md) for hard limits, approval flow and tests.
@@ -108,3 +109,7 @@ tools locally. A separate Neon smoke test passed and verified rollback.
 Phase 6 — Codex implemented session-based Genie chat, MCP client orchestration,
 local semantic ranking, optional search planning, streaming events, tests and
 the 40-case evaluator. It corrected a dessert fallback and scoring issue.
+
+Phase 7 — Codex built the responsive Next.js interface, order history API,
+browser tests and walkthrough. The three suggestion illustrations were
+generated with OpenAI image generation. Vercel deployment remains paused.

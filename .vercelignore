@@ -4,3 +4,7 @@
 src/*.test.ts
 src/test.ts
 db/test.ts
+web/.next/
+tests/
+test-results/
+playwright-report/

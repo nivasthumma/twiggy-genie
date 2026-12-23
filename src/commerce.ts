@@ -468,6 +468,29 @@ export function commerce(db: Store) {
   api.post("/orders", async (req, res) => {
     res.status(201).json(await service(db, res.locals.userId).place(req.body));
   });
+  api.get("/orders", async (_, res) => {
+    const id = res.locals.userId;
+    const orders = await db.query<{
+      id: string;
+      status: string;
+      created_at: Date;
+      total: number;
+      names: string[];
+    }>(
+      `SELECT o.id,o.status,o.created_at,o.total,array_agg(d.name ORDER BY i.dish_id) names
+       FROM orders o JOIN order_items i ON i.order_id=o.id JOIN dishes d ON d.id=i.dish_id
+       WHERE o.user_id=$1 GROUP BY o.id ORDER BY o.created_at DESC LIMIT 20`,
+      [id],
+    );
+    const history = [];
+    for (const order of orders.rows) {
+      if (["DELIVERED", "CANCELLED"].includes(order.status))
+        history.push(order);
+      else
+        history.push({ ...order, ...(await service(db, id).order(order.id)) });
+    }
+    res.json(history);
+  });
   api.get("/orders/:id", async (req, res) => {
     res.json(await service(db, res.locals.userId).order(req.params.id));
   });

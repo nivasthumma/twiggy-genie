@@ -1,0 +1,101 @@
+import { test, expect } from "@playwright/test";
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+});
+test("MCP, cart revisions, confirmation, tracking and history", async ({
+  page,
+}) => {
+  const click = (name: RegExp) => page.getByRole("button", { name }).click();
+  await page.screenshot({ path: "test-results/desktop.png" });
+  await click(/Masala dosa/);
+  await expect(page.locator(".choices")).toBeVisible();
+  await page.locator("summary").click();
+  await expect(page.locator(".trace")).toContainText("get_menu");
+  await page.screenshot({ path: "test-results/trace.png" });
+  await click(/Increase/);
+  await expect(page.locator(".count")).toHaveText("2");
+  await expect(page.locator(".choices")).toHaveCount(0);
+  await click(/Decrease/);
+  await click(/Review order/);
+  await click(/Confirm order/);
+  await expect(page.locator(".now")).toHaveText("Order placed");
+  await expect(page.locator(".now")).toHaveText("Accepted", { timeout: 42000 });
+  await page.reload();
+  await click(/My orders/);
+  await page.locator(".row").click();
+  await click(/^Cancel order$/);
+  await click(/Yes, cancel order/);
+  await expect(page.locator(".track")).toContainText("Cancelled");
+});
+test("mobile preferences, chat and cart", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.screenshot({ path: "test-results/mobile.png" });
+  await page.getByText("Preferences", { exact: true }).click();
+  await page.getByLabel("Delivery city").selectOption("Mumbai");
+  await page.getByLabel("peanut").check();
+  await page.getByText("Save preferences").click();
+  await expect(page.locator(".city")).toHaveText("Mumbai");
+  await page.locator("textarea").fill("Order a masala dosa");
+  await page.locator("textarea").press("Enter");
+  await expect(page.locator(".mobileBag small")).toHaveText("1");
+  await page.locator(".mobileBag").click();
+  await expect(page.locator("dialog .pref").last()).toContainText("peanut");
+  await page.locator("dialog button[aria-label^=Remove]").click();
+  await expect(page.locator("dialog .count")).toHaveText("0");
+  await page.getByLabel("Close", { exact: true }).click();
+  await page.getByLabel("Toggle theme").click();
+  await page.reload();
+  await expect(page.locator(".dark")).toBeVisible();
+  await expect(page.locator(".city")).toHaveText("Mumbai");
+});
+test("account and isolated history", async ({ page }) => {
+  await page.locator(".account").click();
+  await page.getByText("Create an account").click();
+  await page.getByLabel("Email").fill("test@example.org");
+  await page.getByLabel("Password").fill("Sample-password-123");
+  await page.getByText("Create account", { exact: true }).click();
+  await expect(page.locator(".account")).toHaveText("Account");
+  await page.getByText("My orders").click();
+  await expect(page.getByText("No orders yet")).toBeVisible();
+  await page.locator(".account").click();
+  await page.getByText("Sign out").click();
+  await expect(page.locator(".account")).toHaveText("Sign in");
+});
+test("high value needs two approvals and chat reset preserves orders", async ({
+  page,
+}) => {
+  await page.locator("textarea").fill("Order 30 masala dosa");
+  await page.locator("textarea").press("Enter");
+  await page
+    .getByRole("button", { name: /Confirm order/ })
+    .click({ timeout: 15000 });
+  await expect(page.locator(".track")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: /Confirm again/ })
+    .click({ timeout: 15000 });
+  await expect(page.locator(".track")).toBeVisible();
+  await page.getByText("New chat").click();
+  await page.getByText("Clear and start over").click();
+  await expect(page.locator(".welcome")).toBeVisible();
+  await expect(page.locator(".track")).toBeVisible();
+});
+test("composer fits phone, tablet and laptop screens", async ({ page }) => {
+  for (const [width, height] of [
+    [360, 640],
+    [390, 844],
+    [768, 1024],
+    [1024, 768],
+    [1280, 720],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".send")).toBeInViewport({
+      ratio: 1,
+      timeout: 2500,
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+});
