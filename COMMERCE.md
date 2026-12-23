@@ -85,3 +85,5 @@ reuses its pool. Local npm start still uses PGlite. Do not upload .local,
 the ZIP, or environment files. Test a preview deployment with a fresh
 evaluator before submitting. The protocol test runs locally and does not
 verify Vercel rewrites, production TLS or distributed concurrency.
+
+See [Phase 5](GUARDRAILS.md) for the current approval sequence and limits.

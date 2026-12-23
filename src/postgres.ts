@@ -13,7 +13,10 @@ function connection(client: Pool | PoolClient): Tx {
 export function postgres() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: process.env.DATABASE_URL.replace(
+      /([?&])sslmode=require(?=&|$)/,
+      "$1sslmode=verify-full",
+    ),
     max: 3,
     idleTimeoutMillis: 5000,
     connectionTimeoutMillis: 10000,

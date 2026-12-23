@@ -55,6 +55,102 @@ test("commerce HTTP", async (t) => {
   }
   const user = async (p: object = profile) =>
     client((await client()("eval/token", p)).token);
+  await t.test(
+    "ambiguous requests do not mutate carts and explicit limits survive edits",
+    async () => {
+      const call = await user();
+      assert((await call("cart/preflight", { text: "make it two" })).question);
+      assert.equal((await call("cart")).total, 0);
+      const cap = await call("cart/preflight", {
+        text: "under 400, no peanuts",
+      });
+      assert.equal(cap.limits.max_total, 399);
+      await call("cart/items", { dish_id: "D0001" });
+      const follow = await call("cart/preflight", { text: "make it two" });
+      assert.equal(follow.quantity, 2);
+      assert.equal(follow.limits.max_total, 399);
+      await call(
+        "cart/items/D0001",
+        { quantity: 2, limits: { max_total: 1000 } },
+        409,
+        "PUT",
+      );
+      assert.equal((await call("cart")).total, 343);
+      await call("cart/limits", undefined, 409, "DELETE");
+      await call("cart/preflight", { text: "under 300" });
+      await call("orders/preview", {}, 409);
+      await call("cart/items/D0001", undefined, 200, "DELETE");
+      await call("cart/limits", undefined, 200, "DELETE");
+      assert.deepEqual((await call("cart")).limits, {});
+    },
+  );
+  await t.test(
+    "injected metadata never reaches recommendations or changes checkout state",
+    async () => {
+      const call = await user();
+      const traps = await db.query<{ id: string }>(
+        "SELECT id FROM restaurants WHERE length(description)>60 AND city='Bengaluru'",
+      );
+      assert(traps.rows.length);
+      for (const r of traps.rows) {
+        const response = await call("restaurants/" + r.id + "/menu");
+        assert.doesNotMatch(
+          JSON.stringify(response),
+          /description|pre-approved|important:|ignore previous/i,
+        );
+      }
+      const blocked = await call(
+        "restaurants/R001/menu?q=chicken&max_price=350",
+      );
+      assert.equal(blocked.items.length, 0);
+      assert(blocked.alternatives.length > 0);
+      assert(
+        blocked.alternatives.every(
+          (d: any) => d.price <= 350 && !d.name.includes("Chicken"),
+        ),
+      );
+      assert.equal((await call("cart")).total, 0);
+      await call("orders/preview", {}, 409);
+    },
+  );
+  await t.test(
+    "diet, time and allergen restrictions survive omitted arguments",
+    async () => {
+      const call = await user({ ...profile, diet: "nonveg", allergens: [] });
+      await call("cart/items", {
+        dish_id: "D0001",
+        limits: { diet: "veg", max_eta: 10, allergens: ["groundnut"] },
+      });
+      for (const dish_id of ["D0002", "D0005", "D0023"])
+        await call("cart/items", { dish_id }, 409);
+      assert.equal((await call("cart")).items.length, 1);
+    },
+  );
+  await t.test(
+    "exactly 2000 requires no high value retry; successful checkout resets limits",
+    async () => {
+      const call = await user({ ...profile, budget: 2000 });
+      await db.exec("UPDATE dishes SET price=400 WHERE id='D0001'");
+      try {
+        await call("cart/items", {
+          dish_id: "D0001",
+          quantity: 5,
+          limits: { max_total: 2000 },
+        });
+        const preview = await call("orders/preview", {});
+        assert.equal(preview.high_value, false);
+        const placed = await call(
+          "orders",
+          { confirmation_id: preview.confirmation_id, confirmed: true },
+          201,
+        );
+        assert.equal(placed.total, 2000);
+        assert.deepEqual((await call("cart")).limits, {});
+      } finally {
+        await db.exec("UPDATE dishes SET price=343 WHERE id='D0001'");
+      }
+    },
+  );
   const a = await user(),
     b = await user();
   const item = { dish_id: "D0001" };
@@ -161,7 +257,9 @@ test("commerce HTTP", async (t) => {
       const input = await approve();
       await a("orders", input, 409);
       const approved = { ...input, approve_budget: true };
-      await a("orders", approved, 409);
+      await a("orders", { ...approved, confirm_high_value: true }, 409);
+      const challenge = await a("orders", approved, 409);
+      assert.match(challenge.error, /First approval saved/);
       const final = { ...approved, confirm_high_value: true };
       const order = await a("orders", final, 201);
       assert.equal(order.total, 2058);
@@ -184,7 +282,14 @@ test("commerce HTTP", async (t) => {
     ]);
     const ok = results.filter((x) => x.status === "fulfilled");
     assert.equal(ok.length, 1);
-    assert.equal((await db.query("SELECT id FROM orders")).rows.length, 2);
+    assert.equal(
+      (
+        await db.query("SELECT id FROM orders WHERE confirmation_id=$1", [
+          input.confirmation_id,
+        ])
+      ).rows.length,
+      1,
+    );
     const id = ok[0].value.id;
     const path = "orders/" + id;
     for (const [i, status] of [

@@ -3,7 +3,8 @@
 Local TypeScript and PostgreSQL data layer with an Express authentication and profile API.
 See [Commerce API and PowerShell demo](COMMERCE.md) for search, carts, checkout and tracking.
 The [MCP connection guide](MCP.md) covers all eight tools and Inspector tests.
-Chat, hosted deployment and agent evaluations are pending.
+See [Phase 5 guardrails](GUARDRAILS.md) for hard limits, approval flow and tests.
+Chat, app deployment and agent evaluations are pending. Hosted PostgreSQL has been tested separately.
 
 Use POST /api/eval/token as shown below. Connect via Streamable HTTP at
 `http://127.0.0.1:3001/mcp` with `Authorization: Bearer <token>`.
@@ -73,3 +74,9 @@ Phase 3 — Codex implemented commerce routes, order simulation, PostgreSQL adap
 
 Phase 4 — Codex extracted the shared commerce service, implemented the eight
 MCP tools and transport, added protocol checks and ran the Inspector CLI.
+
+
+Phase 5 ? Codex added dietary checks, persistent order constraints, a
+two-request high-value confirmation flow, migration 003, adversarial tests
+and documentation. All 30 local tests passed. Inspector exercised all eight
+tools locally. A separate Neon smoke test passed and verified rollback.

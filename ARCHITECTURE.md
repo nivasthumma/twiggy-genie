@@ -92,3 +92,10 @@ External clients send authenticated Streamable HTTP requests to /mcp.
 The handler creates an SDK server bound to one principal per request.
 Express REST routes and MCP tools share the same commerce service and
 PostgreSQL records. See [tool schemas and the Inspector walkthrough](MCP.md).
+
+
+## Phase 5
+
+See [guardrail decisions and transaction boundaries](GUARDRAILS.md).
+Cart limits are JSONB on the authenticated cart. First approval time belongs
+to the preview so a new cart version cannot reuse an earlier approval.

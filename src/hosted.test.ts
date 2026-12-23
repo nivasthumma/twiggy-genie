@@ -101,6 +101,17 @@ test("hosted adapter and function entry point over local PostgreSQL protocol", a
       );
       assert.equal((await call("view_cart")).structuredContent?.total, 0);
       const item = { dish_id: "D0001" };
+      const alternatives = await call("get_menu", {
+        restaurant_id: "R001",
+        q: "chicken",
+        limits: { max_total: 350 },
+      });
+      assert(Array.isArray(alternatives.structuredContent?.alternatives));
+      assert.equal(
+        (await call("add_to_cart", { ...item, limits: { max_total: 300 } }))
+          .isError,
+        true,
+      );
       await call("add_to_cart", item);
       const first = await call("preview_order");
       assert(first.structuredContent?.confirmation_id);
@@ -120,6 +131,11 @@ test("hosted adapter and function entry point over local PostgreSQL protocol", a
         confirmation_id: second.structuredContent?.confirmation_id,
         approve_budget: true,
       };
+      assert.equal(
+        (await call("place_order", { ...high, confirm_high_value: true }))
+          .isError,
+        true,
+      );
       assert.equal((await call("place_order", high)).isError, true);
       assert.equal(
         (await call("add_to_cart", { ...item, action: "remove" }))

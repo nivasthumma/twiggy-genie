@@ -7,7 +7,7 @@
   },
   "scripts": {
     "seed": "node db/seed.ts",
-    "test": "tsc && node --test --test-concurrency=2 db/test.ts src/test.ts src/commerce.test.ts src/hosted.test.ts",
+    "test": "tsc && node --test --test-concurrency=2 db/test.ts src/test.ts src/commerce.test.ts src/hosted.test.ts src/guardrails.test.ts",
     "verify": "node db/verify.ts",
     "start": "node src/server.ts",
     "seed:hosted": "node db/hosted.ts",

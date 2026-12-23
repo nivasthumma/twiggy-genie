@@ -46,8 +46,8 @@ The first two tools accept cuisine, q, veg, max_price, min_rating, min_spice
 and max_eta. Amounts are INR and durations are minutes. On add_to_cart the
 optional action is add, set or remove. Set requires an absolute quantity.
 After edits preview again. For over_budget collect explicit budget approval
-before sending approve_budget. For high_value ask again before sending
-confirm_high_value. The server checks flags but cannot hear a person's answer.
+before sending approve_budget. For high_value first call place_order without confirm_high_value.
+After the challenge, ask again before retrying with confirm_high_value true. The server checks flags but cannot hear a person's answer.
 
 ## Explain the boundary
 
@@ -66,3 +66,5 @@ confirm_high_value. The server checks flags but cannot hear a person's answer.
    and initialize the hosted schema as described in COMMERCE.md. Re-run
    discovery and checkout against the HTTPS preview before submission.
    Local handler tests cannot verify the deployed rewrite or access settings.
+
+See [Phase 5](GUARDRAILS.md) for the current approval sequence and limits.
