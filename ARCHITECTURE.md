@@ -46,7 +46,7 @@ keeps the price at checkout so a future menu change cannot alter the bill.
 
 **Can the database alone authorize checkout?** No. The composite foreign key
 ties an order to its confirmation owner and uniqueness prevents reuse.
-The future service must authenticate the caller, scope reads and writes,
+The commerce service must authenticate the caller, scope reads and writes,
 increment cart versions on edits, check expiry and snapshot, validate diet,
 allergens, availability and totals again, and consume the confirmation
 atomically with order creation after explicit approval.
@@ -56,13 +56,13 @@ runner. The planned agent must never read them to select a response.
 
 ## Phase 2 walkthrough
 
-1. Start in api/server.ts. One process owns the local database. createApp
+1. Start in src/server.ts. One process owns the local database. createApp
    checks the migration ledger and adds accounts and sessions once.
-2. Trace signup in api/app.ts. Zod validates incoming JSON at runtime.
+2. Trace signup in src/app.ts. Zod validates incoming JSON at runtime.
    TypeScript checks code during development but cannot validate an HTTP payload.
    A transaction creates a profile, account, empty cart and session. Duplicate
    email rolls everything back. Evaluators skip the email account only.
-3. In api/auth.ts, scrypt derives a password hash with a random per-account
+3. In src/auth.ts, scrypt derives a password hash with a random per-account
    salt. Login repeats the derivation and compares the bytes. A session uses
    a random 32-byte bearer secret. Only its SHA-256 digest goes in the database.
    This lets logout revoke one session immediately. The trade-off is a database
@@ -71,9 +71,9 @@ runner. The planned agent must never read them to select a response.
    can access. The middleware resolves an unexpired session and supplies the
    user ID to SQL. Both profile routes scope their queries to that ID.
 5. A profile replacement increments the cart version in the same transaction.
-   A changed allergy can invalidate a previously safe meal. Future checkout
+   A changed allergy can invalidate a previously safe meal. Checkout
    must compare versions and revalidate every dish.
-6. Open api/test.ts. Explain why two identical evaluator requests get different
+6. Open src/test.ts. Explain why two identical evaluator requests get different
    profiles, why attaching another ID fails and why the second budget stays 500.
 
 This is a local API. The email is an unverified login identifier. Before public
@@ -81,3 +81,7 @@ deployment plan for HTTPS, hosted PostgreSQL, account recovery, session cleanup,
 evaluator data retention and deployment-aware rate limits. The current limiter
 shares 60 authentication and evaluation requests per minute per IP in one process.
 MCP bearer integration remains pending.
+
+## Phase 3
+
+See [commerce, confirmation flow and Vercel architecture](COMMERCE.md).

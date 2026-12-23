@@ -1,4 +1,4 @@
-import { PGlite, type Transaction } from '@electric-sql/pglite'
+import { PGlite } from '@electric-sql/pglite'
 import { unzipSync, strFromU8 } from 'fflate'
 import { readFileSync, mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -22,7 +22,8 @@ export function readData(path: string) {
     eval_intents: parse('intents',40) }
 }
 
-export async function seed(db: PGlite, data: ReturnType<typeof readData>) {
+import type {Store,Query} from '../src/store.ts'
+export async function seed(db: Store, data: ReturnType<typeof readData>) {
   await db.transaction(async tx => {
     await tx.exec('CREATE TABLE IF NOT EXISTS migrations (version int PRIMARY KEY)')
     const applied = await tx.query('SELECT version FROM migrations WHERE version=1')
@@ -44,7 +45,7 @@ export async function seed(db: PGlite, data: ReturnType<typeof readData>) {
   })
 }
 
-export async function verify(db: Transaction | PGlite) {
+export async function verify(db: Query) {
   const result = await db.query(`SELECT
     (SELECT count(*)::int FROM restaurants) restaurants,
     (SELECT count(*)::int FROM restaurants WHERE NOT is_open) closed,
@@ -57,3 +58,4 @@ export async function verify(db: Transaction | PGlite) {
     dishes:3000, intents:40, complete_menus:120})
   return result.rows[0]
 }
+

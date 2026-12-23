@@ -1,7 +1,7 @@
 # Twiggy Genie
 
 Local TypeScript and PostgreSQL data layer with an Express authentication and profile API.
-Checkout, MCP, chat, hosted deployment and agent evaluations are pending.
+See [Commerce API and PowerShell demo](COMMERCE.md) for search, carts, checkout and tracking. MCP, chat, hosted deployment and agent evaluations are pending.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ No credentials are needed. The database, ZIP and environment files stay out of G
 
 Expect 120 restaurants in six cities, nine closed, 120 menus of 25 dishes,
 and 40 intent fixtures. Importing fixtures does not measure agent success.
-The test uses its own in-memory database and the cached ZIP.
+The tests use isolated in-memory databases and the cached ZIP.
 
 ## Try the API
 
@@ -62,3 +62,5 @@ constraint after the first import failed.
 
 Phase 2 — Codex implemented local authentication, session management, profile
 routes, database migration and HTTP tests, then ran tests and verified migrations.
+
+Phase 3 — Codex implemented commerce routes, order simulation, PostgreSQL adapter, Vercel entry point, integration tests and walkthrough. All 13 tests passed locally, including the PostgreSQL protocol test.

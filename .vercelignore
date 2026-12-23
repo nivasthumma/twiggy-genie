@@ -1,0 +1,6 @@
+.local/
+.env*
+*.zip
+src/*.test.ts
+src/test.ts
+db/test.ts

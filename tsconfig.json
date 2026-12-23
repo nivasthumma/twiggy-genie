@@ -1,8 +1,9 @@
 {
   "compilerOptions": {
-    "module": "NodeNext", "target": "ES2023", "strict": true,
+    "module": "NodeNext", "target": "ES2024", "strict": true,
     "noEmit": true, "allowImportingTsExtensions": true,
     "types": ["node"], "skipLibCheck": true
   },
-  "include": ["db/*.ts", "api/*.ts"]
+  "include": ["db/*.ts", "api/*.ts","src/*.ts"]
 }
+

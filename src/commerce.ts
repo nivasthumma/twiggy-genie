@@ -1,0 +1,389 @@
+import { Router } from "express";
+import { z } from "zod";
+import { isDeepStrictEqual } from "node:util";
+import type { Store, Query } from "./store.ts";
+
+export class CommerceError extends Error {
+  status: number;
+  constructor(message: string, status = 409) {
+    super(message);
+    this.status = status;
+  }
+}
+type Customer = {
+  id: string;
+  city: string;
+  diet: string;
+  allergens: string[];
+  budget: number;
+  lat: number;
+  lng: number;
+  estimated: boolean;
+  version: number;
+};
+type Dish = {
+  id: string;
+  name: string;
+  restaurant_id: string;
+  restaurant: string;
+  city: string;
+  cuisine: string;
+  is_open: boolean;
+  lat: number;
+  lng: number;
+  rating: number;
+  restaurant_rating: number;
+  veg_type: string;
+  jain_friendly: boolean;
+  allergens: string[];
+  price: number;
+  prep_minutes: number;
+  spice_level: number;
+  quantity: number;
+};
+const dishId = z.string().regex(/^D\d{4}$/);
+const restaurantId = z.string().regex(/^R\d{3}$/);
+const quantity = z.number().int().min(1).max(99);
+const filters = z.strictObject({
+  cuisine: z.string().trim().min(1).optional(),
+  q: z.string().trim().max(100).optional(),
+  veg: z.enum(["true", "false"]).optional(),
+  max_price: z.coerce.number().nonnegative().optional(),
+  min_rating: z.coerce.number().min(0).max(5).default(0),
+  max_eta: z.coerce.number().positive().optional(),
+  min_spice: z.coerce.number().int().min(0).max(5).default(0),
+});
+
+export function eta(
+  p: { lat: number; lng: number },
+  d: { lat: number; lng: number; prep_minutes: number },
+) {
+  const rad = Math.PI / 180;
+  const a =
+    Math.sin(((d.lat - p.lat) * rad) / 2) ** 2 +
+    Math.cos(p.lat * rad) *
+      Math.cos(d.lat * rad) *
+      Math.sin(((d.lng - p.lng) * rad) / 2) ** 2;
+  const km = 12742 * Math.asin(Math.sqrt(Math.min(1, a)));
+  return d.prep_minutes + Math.ceil((km * 60) / 25);
+}
+function compatible(p: Customer, d: Dish) {
+  const diet =
+    p.diet === "nonveg" ||
+    (p.diet === "eggetarian"
+      ? d.veg_type !== "nonveg"
+      : d.veg_type === "veg" && (p.diet !== "jain" || d.jain_friendly));
+  const aliases: Record<string, string> = {
+    milk: "dairy",
+    peanuts: "peanut",
+    eggs: "egg",
+    tree_nuts: "tree_nut",
+    prawn: "shellfish",
+    shrimp: "shellfish",
+  };
+  return (
+    diet &&
+    p.allergens.every((raw) => {
+      const key = raw.replace(/[ -]+/g, "_");
+      const allergen = Object.hasOwn(aliases, key) ? aliases[key] : key;
+      if (["nut", "nuts"].includes(key))
+        return !d.allergens.some((a) => ["tree_nut", "peanut"].includes(a));
+      return (
+        [
+          "peanut",
+          "tree_nut",
+          "dairy",
+          "egg",
+          "shellfish",
+          "soy",
+          "gluten",
+        ].includes(allergen) && !d.allergens.includes(allergen)
+      );
+    })
+  );
+}
+const selectDish = `SELECT d.*, d.rating::float8 AS rating,r.name AS restaurant,r.city,r.cuisine,r.is_open,
+ r.lat,r.lng,r.rating::float8 AS restaurant_rating`;
+const joinDish = " FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id ";
+async function customer(tx: Query, id: string) {
+  // Serialize cart changes and checkout for this customer only.
+  const {
+    rows: [p],
+  } = await tx.query<Customer>(
+    `SELECT p.id,p.city,p.diet,p.budget,p.allergens,
+ coalesce(p.lat,(SELECT avg(lat) FROM restaurants WHERE city=p.city)) lat,
+ coalesce(p.lng,(SELECT avg(lng) FROM restaurants WHERE city=p.city)) lng,
+ p.lat IS NULL AS estimated,c.version::int
+ FROM profiles p JOIN carts c ON p.id=c.user_id WHERE p.id=$1 FOR UPDATE OF p,c`,
+    [id],
+  );
+  if (!p) throw new CommerceError("Profile unavailable", 404);
+  return p;
+}
+async function cart(tx: Query, p: Customer) {
+  const { rows } = await tx.query<Dish>(
+    selectDish +
+      ", i.quantity" +
+      joinDish +
+      " JOIN cart_items i ON i.dish_id=d.id WHERE i.user_id=$1 ORDER BY d.id FOR SHARE OF d,r",
+    [p.id],
+  );
+  const items = rows.map((d) => ({
+    dish_id: d.id,
+    name: d.name,
+    restaurant_id: d.restaurant_id,
+    quantity: d.quantity,
+    unit_price: d.price,
+    eligible: d.is_open && d.city === p.city && compatible(p, d),
+    eta: eta(p, d),
+  }));
+  const total = items.reduce((n, i) => n + i.unit_price * i.quantity, 0);
+  return {
+    items,
+    total,
+    version: p.version,
+    eta: Math.max(0, ...items.map((i) => i.eta)),
+    estimated_location: p.estimated,
+    over_budget: total > p.budget,
+    high_value: total > 2000,
+  };
+}
+function validate(c: Awaited<ReturnType<typeof cart>>) {
+  if (!c.items.length) throw new CommerceError("Empty cart");
+  if (c.items.some((i) => !i.eligible))
+    throw new CommerceError("Closed, unavailable or incompatible item");
+  if (new Set(c.items.map((i) => i.restaurant_id)).size > 1)
+    throw new CommerceError("Choose one restaurant");
+}
+const checkout = z.strictObject({
+  confirmation_id: z.uuid(),
+  confirmed: z.literal(true),
+  approve_budget: z.boolean().optional(),
+  confirm_high_value: z.boolean().optional(),
+});
+export function commerce(db: Store) {
+  const api = Router();
+  function run<T>(id: string, fn: (tx: Query, p: Customer) => Promise<T>) {
+    return db.transaction(async (tx) => fn(tx, await customer(tx, id)));
+  }
+  for (const menu of [false, true]) {
+    api.get(
+      menu ? "/restaurants/:id/menu" : "/restaurants",
+      async (req, res) => {
+        const f = filters.parse(req.query);
+        const rid = menu
+          ? restaurantId.parse((req.params as { id: string }).id)
+          : null;
+        res.json(
+          await run(res.locals.userId, async (tx, p) => {
+            const { rows } = await tx.query<Dish>(
+              selectDish +
+                joinDish +
+                " WHERE r.city=$1 AND ($2::text IS NULL OR r.id=$2) ORDER BY r.rating DESC,d.price,d.id",
+              [p.city, rid],
+            );
+            if (menu && !rows.length)
+              throw new CommerceError("Restaurant unavailable", 404);
+            const matches = rows
+              .filter(
+                (d) =>
+                  d.is_open &&
+                  compatible(p, d) &&
+                  (!f.cuisine ||
+                    d.cuisine.toLowerCase() === f.cuisine.toLowerCase()) &&
+                  (!f.q ||
+                    [d.name, d.restaurant].some((s) =>
+                      s.toLowerCase().includes(f.q!.toLowerCase()),
+                    )) &&
+                  (f.veg !== "true" || d.veg_type === "veg") &&
+                  d.price <= (f.max_price ?? Infinity) &&
+                  d.restaurant_rating >= f.min_rating &&
+                  d.spice_level >= f.min_spice &&
+                  eta(p, d) <= (f.max_eta ?? Infinity),
+              )
+              .map((d) => ({ ...d, eta: eta(p, d) }));
+            if (menu)
+              return {
+                is_open: rows[0].is_open,
+                estimated_location: p.estimated,
+                items: matches,
+              };
+            return Object.values(
+              Object.groupBy(matches, (d) => d.restaurant_id),
+            ).map((group) => {
+              const list = group!,
+                d = list[0];
+              return {
+                id: d.restaurant_id,
+                name: d.restaurant,
+                cuisine: d.cuisine,
+                rating: d.restaurant_rating,
+                min_price: d.price,
+                eta: Math.min(...list.map((x) => x.eta)),
+                estimated_location: p.estimated,
+                matching_dishes: list.length,
+              };
+            });
+          }),
+        );
+      },
+    );
+  }
+  api.get("/cart", async (_, res) => {
+    res.json(await run(res.locals.userId, cart));
+  });
+  for (const method of ["post", "put", "delete"] as const) {
+    api[method](
+      method === "post" ? "/cart/items" : "/cart/items/:id",
+      async (req, res) => {
+        const input =
+          method === "post"
+            ? z
+                .strictObject({
+                  dish_id: dishId,
+                  quantity: quantity.default(1),
+                })
+                .parse(req.body)
+            : null;
+        const id =
+          input?.dish_id ?? dishId.parse((req.params as { id: string }).id);
+        res.json(
+          await run(res.locals.userId, async (tx, p) => {
+            const current = await cart(tx, p);
+            const old = current.items.find((i) => i.dish_id === id);
+            if (!input && !old)
+              throw new CommerceError("Cart item missing", 404);
+            if (method === "delete")
+              await tx.query(
+                "DELETE FROM cart_items WHERE user_id=$1 AND dish_id=$2",
+                [p.id, id],
+              );
+            else {
+              const n = input
+                ? quantity.parse((old?.quantity ?? 0) + input.quantity)
+                : z.strictObject({ quantity }).parse(req.body).quantity;
+              if (
+                !(await tx.query("SELECT id FROM dishes WHERE id=$1", [id]))
+                  .rows.length
+              )
+                throw new CommerceError("Dish missing", 404);
+              await tx.query(
+                `INSERT INTO cart_items VALUES($1,$2,$3) ON CONFLICT(user_id,dish_id)
+ DO UPDATE SET quantity=excluded.quantity`,
+                [p.id, id, n],
+              );
+              validate(await cart(tx, p));
+            }
+            await tx.query(
+              "UPDATE carts SET version=version+1 WHERE user_id=$1",
+              [p.id],
+            );
+            p.version++;
+            return cart(tx, p);
+          }),
+        );
+      },
+    );
+  }
+  api.post("/orders/preview", async (_, res) => {
+    res.json(
+      await run(res.locals.userId, async (tx, p) => {
+        const snapshot = await cart(tx, p);
+        validate(snapshot);
+        const result = await tx.query(
+          `INSERT INTO confirmations(user_id,cart_version,snapshot,expires_at)
+ VALUES($1,$2,$3,now()+interval '5 minutes') RETURNING id AS confirmation_id,expires_at`,
+          [p.id, p.version, JSON.stringify(snapshot)],
+        );
+        return { ...snapshot, ...(result.rows[0] as object) };
+      }),
+    );
+  });
+  api.post("/orders", async (req, res) => {
+    const input = checkout.parse(req.body);
+    res.status(201).json(
+      await run(res.locals.userId, async (tx, p) => {
+        const current = await cart(tx, p);
+        validate(current);
+        const {
+          rows: [c],
+        } = await tx.query<{ snapshot: unknown }>(
+          `UPDATE confirmations SET consumed_at=clock_timestamp()
+ WHERE id=$1 AND user_id=$2 AND cart_version=$3 AND consumed_at IS NULL AND expires_at>clock_timestamp()
+ RETURNING snapshot`,
+          [input.confirmation_id, p.id, p.version],
+        );
+        if (!c || !isDeepStrictEqual(current, c.snapshot))
+          throw new CommerceError("Obtain a fresh preview");
+        if (current.over_budget && !input.approve_budget)
+          throw new CommerceError("Budget approval required");
+        if (current.high_value && !input.confirm_high_value)
+          throw new CommerceError("Second approval required above INR 2000");
+        const {
+          rows: [order],
+        } = await tx.query<{ id: string }>(
+          `INSERT INTO orders(user_id,confirmation_id,total,status)
+ VALUES($1,$2,$3,'PLACED') RETURNING id,total,status,created_at`,
+          [p.id, input.confirmation_id, current.total],
+        );
+        for (const i of current.items)
+          await tx.query("INSERT INTO order_items VALUES($1,$2,$3,$4)", [
+            order.id,
+            i.dish_id,
+            i.quantity,
+            i.unit_price,
+          ]);
+        await tx.query("DELETE FROM cart_items WHERE user_id=$1", [p.id]);
+        await tx.query("UPDATE carts SET version=version+1 WHERE user_id=$1", [
+          p.id,
+        ]);
+        return order;
+      }),
+    );
+  });
+  for (const cancel of [false, true]) {
+    api[cancel ? "post" : "get"](
+      cancel ? "/orders/:id/cancel" : "/orders/:id",
+      async (req, res) => {
+        const id = z.uuid().parse((req.params as { id: string }).id);
+        res.json(
+          await db.transaction(async (tx) => {
+            const {
+              rows: [order],
+            } = await tx.query<{ status: string; age: number }>(
+              `SELECT id,total,status,created_at,
+ extract(epoch from clock_timestamp()-created_at)::float8 age FROM orders
+ WHERE id=$1 AND user_id=$2 FOR UPDATE`,
+              [id, res.locals.userId],
+            );
+            if (!order) throw new CommerceError("Order missing", 404);
+            const stages = [
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "CANCELLED",
+            ];
+            const stage = Math.min(4, Math.floor(order.age / 30));
+            const index = Math.max(stage, stages.indexOf(order.status));
+            if (cancel && index >= 2)
+              throw new CommerceError("Cancellation window closed");
+            const status = cancel ? "CANCELLED" : stages[index];
+            if (status !== order.status)
+              await tx.query("UPDATE orders SET status=$1 WHERE id=$2", [
+                status,
+                id,
+              ]);
+            const items = await tx.query(
+              "SELECT dish_id,quantity,unit_price FROM order_items WHERE order_id=$1 ORDER BY dish_id",
+              [id],
+            );
+            return { ...order, status, items: items.rows };
+          }),
+        );
+      },
+    );
+  }
+  return api;
+}

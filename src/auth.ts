@@ -1,5 +1,5 @@
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
-import type { Transaction, PGlite } from '@electric-sql/pglite'
+import type { Query } from './store.ts'
 
 export const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 export const fresh = () => randomBytes(32).toString('hex')
@@ -10,7 +10,7 @@ export function derive(password: string, salt: string) {
       (error,key) => error ? reject(error) : resolve(key)))
 }
 
-export async function authenticate(db: PGlite, email: string, password: string) {
+export async function authenticate(db: Query, email: string, password: string) {
   const { rows: [account] } = await db.query<{
     user_id:string, salt:string, password_hash:string
   }>('SELECT * FROM accounts WHERE email=$1',[email])
@@ -20,9 +20,10 @@ export async function authenticate(db: PGlite, email: string, password: string) 
     return account.user_id
 }
 
-export async function issue(db: Transaction | PGlite, userId: string) {
+export async function issue(db: Query, userId: string) {
   const token = fresh()
   await db.query(`INSERT INTO sessions(digest,user_id,expires_at)
     VALUES ($1,$2,now()+interval '24 hours')`,[digest(token),userId])
   return {token}
 }
+

@@ -2,7 +2,8 @@ import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { readFileSync } from 'node:fs'
-import type { PGlite } from '@electric-sql/pglite'
+import type { Store } from './store.ts'
+import {commerce,CommerceError} from './commerce.ts'
 import { fresh, derive, issue, authenticate, digest } from './auth.ts'
 
 const profile = z.strictObject({
@@ -24,8 +25,8 @@ function fields(p:z.infer<typeof profile>) {
   return [p.city,p.diet,p.allergens,p.budget,p.address ?? null,p.lat ?? null,p.lng ?? null]
 }
 
-export async function createApp(db:PGlite) {
-  await db.transaction(async tx => {
+export async function createApp(db:Store, migrate=true) {
+  if(migrate) await db.transaction(async tx => {
     const versions = await tx.query('SELECT version FROM migrations WHERE version=2')
     if (!versions.rows.length) {
       await tx.exec(readFileSync(new URL('../db/002.sql',import.meta.url),'utf8'))
@@ -93,8 +94,10 @@ export async function createApp(db:PGlite) {
     })
     res.json(updated)
   })
+  app.use('/api',commerce(db))
   const errors:express.ErrorRequestHandler = (err,_req,res,_next) => {
-    if (err instanceof z.ZodError || err.status===400) res.status(400).json({error:'Invalid request'})
+    if(err instanceof CommerceError) res.status(err.status).json({error:err.message})
+    else if (err instanceof z.ZodError || err.status===400) res.status(400).json({error:'Invalid request'})
     else if (err.status===413) res.sendStatus(413)
     else if (err.code==='23505') res.status(409).json({error:'Account already registered'})
     else res.status(500).json({error:'Internal error'})
@@ -102,3 +105,4 @@ export async function createApp(db:PGlite) {
   app.use(errors)
   return app
 }
+
