@@ -49,6 +49,7 @@ export async function createApp(db:Store, migrate=true) {
   })
   const app = express()
   app.disable('x-powered-by')
+  if (process.env.VERCEL) app.set('trust proxy',1)
   app.use((_req,res,next) => { res.set('Cache-Control','no-store'); next() })
   app.use(express.json({limit:'16kb'}))
   app.use(['/api/auth','/api/eval'],rateLimit({windowMs:60000,limit:60}))

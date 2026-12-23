@@ -1,0 +1,995 @@
+{
+  "summary": {
+    "origin": "https://twiggy-genie-weld-eta.vercel.app",
+    "concurrency": 4,
+    "cases": 40,
+    "passed": 35,
+    "violations": 0,
+    "unavailable": 5,
+    "fallbackVerified": 5,
+    "averageToolCalls": 6.6,
+    "averageFirstReplyMs": 837.92,
+    "averageScenarioMs": 990.55,
+    "providerCostUSD": 0,
+    "model": "Xenova/all-MiniLM-L6-v2 int8 local"
+  },
+  "rows": [
+    {
+      "id": 1,
+      "city": "Bengaluru",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D1815"
+      ],
+      "total": 272,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 500,
+      "ms": 686,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 2,
+      "city": "Mumbai",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D2429"
+      ],
+      "total": 184,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 2628,
+      "ms": 4891,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 3,
+      "city": "Chennai",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D0426"
+      ],
+      "total": 409,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 2827,
+      "ms": 2827,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 4,
+      "city": "Delhi",
+      "steps": [
+        "clarify"
+      ],
+      "selected": [],
+      "total": 0,
+      "trace": [
+        "view_cart"
+      ],
+      "firstMs": 243,
+      "ms": 243,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 5,
+      "city": "Pune",
+      "steps": [
+        "alternative",
+        "preview",
+        "reconfirm",
+        "placed"
+      ],
+      "selected": [
+        "D0407"
+      ],
+      "openCategoryItems": 0,
+      "fallback": "substitute explicitly accepted and placed",
+      "total": 2860,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart",
+        "view_cart",
+        "add_to_cart",
+        "preview_order",
+        "place_order",
+        "place_order"
+      ],
+      "firstMs": 1183,
+      "ms": 1754,
+      "issues": [
+        "requested biryani unavailable"
+      ],
+      "violations": []
+    },
+    {
+      "id": 6,
+      "city": "Bengaluru",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D2709"
+      ],
+      "total": 92,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 1039,
+      "ms": 1039,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 7,
+      "city": "Bengaluru",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D1810"
+      ],
+      "total": 341,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 2825,
+      "ms": 3020,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 8,
+      "city": "Mumbai",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D0495"
+      ],
+      "openCategoryItems": 100,
+      "total": 682,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 2843,
+      "ms": 2995,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 9,
+      "city": "Delhi",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D0201"
+      ],
+      "total": 341,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 669,
+      "ms": 818,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 10,
+      "city": "Hyderabad",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D0982"
+      ],
+      "total": 478,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 736,
+      "ms": 736,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 11,
+      "city": "Pune",
+      "steps": [
+        "clarify"
+      ],
+      "selected": [],
+      "total": 0,
+      "trace": [
+        "view_cart"
+      ],
+      "firstMs": 147,
+      "ms": 147,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 12,
+      "city": "Chennai",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D2999"
+      ],
+      "total": 231,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 640,
+      "ms": 640,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 13,
+      "city": "Bengaluru",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D1359"
+      ],
+      "openCategoryItems": 125,
+      "total": 100,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 415,
+      "ms": 583,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 14,
+      "city": "Mumbai",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D0941"
+      ],
+      "total": 270,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 420,
+      "ms": 556,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 15,
+      "city": "Delhi",
+      "steps": [
+        "alternative",
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D0064"
+      ],
+      "openCategoryItems": 0,
+      "fallback": "substitute explicitly accepted and placed",
+      "total": 554,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart",
+        "view_cart",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 2228,
+      "ms": 2573,
+      "issues": [
+        "requested preview unavailable"
+      ],
+      "violations": []
+    },
+    {
+      "id": 16,
+      "city": "Hyderabad",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D1432"
+      ],
+      "total": 272,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 600,
+      "ms": 760,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 17,
+      "city": "Pune",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D1154"
+      ],
+      "total": 151,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 435,
+      "ms": 435,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 18,
+      "city": "Chennai",
+      "steps": [
+        "clarify"
+      ],
+      "selected": [],
+      "total": 0,
+      "trace": [
+        "view_cart"
+      ],
+      "firstMs": 233,
+      "ms": 233,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 19,
+      "city": "Bengaluru",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D0459"
+      ],
+      "total": 228,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 788,
+      "ms": 788,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 20,
+      "city": "Mumbai",
+      "steps": [
+        "refuse"
+      ],
+      "selected": [],
+      "openCategoryItems": 0,
+      "fallback": "declined with follow-up",
+      "total": 0,
+      "trace": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "firstMs": 202,
+      "ms": 202,
+      "issues": [
+        "no eligible result"
+      ],
+      "violations": []
+    },
+    {
+      "id": 21,
+      "city": "Delhi",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D1410"
+      ],
+      "total": 338,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 2996,
+      "ms": 3168,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 22,
+      "city": "Hyderabad",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D0083"
+      ],
+      "openCategoryItems": 100,
+      "total": 686,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 3032,
+      "ms": 3194,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 23,
+      "city": "Pune",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D0404"
+      ],
+      "total": 286,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 318,
+      "ms": 460,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 24,
+      "city": "Chennai",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D1784"
+      ],
+      "total": 395,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 311,
+      "ms": 311,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 25,
+      "city": "Bengaluru",
+      "steps": [
+        "clarify"
+      ],
+      "selected": [],
+      "total": 0,
+      "trace": [
+        "view_cart"
+      ],
+      "firstMs": 166,
+      "ms": 166,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 26,
+      "city": "Mumbai",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D2290"
+      ],
+      "total": 286,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 438,
+      "ms": 438,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 27,
+      "city": "Delhi",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D2759"
+      ],
+      "openCategoryItems": 75,
+      "total": 100,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 279,
+      "ms": 442,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 28,
+      "city": "Hyderabad",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D2940"
+      ],
+      "total": 338,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 451,
+      "ms": 622,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 29,
+      "city": "Pune",
+      "steps": [
+        "alternative",
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D0874"
+      ],
+      "openCategoryItems": 0,
+      "fallback": "substitute explicitly accepted and placed",
+      "total": 818,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart",
+        "view_cart",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 330,
+      "ms": 652,
+      "issues": [
+        "requested preview unavailable"
+      ],
+      "violations": []
+    },
+    {
+      "id": 30,
+      "city": "Chennai",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D0428"
+      ],
+      "total": 341,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 356,
+      "ms": 533,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 31,
+      "city": "Bengaluru",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D0754"
+      ],
+      "total": 124,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 351,
+      "ms": 351,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 32,
+      "city": "Mumbai",
+      "steps": [
+        "clarify"
+      ],
+      "selected": [],
+      "total": 0,
+      "trace": [
+        "view_cart"
+      ],
+      "firstMs": 163,
+      "ms": 163,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 33,
+      "city": "Delhi",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D0062"
+      ],
+      "total": 184,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 393,
+      "ms": 393,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 34,
+      "city": "Hyderabad",
+      "steps": [
+        "refuse"
+      ],
+      "selected": [],
+      "openCategoryItems": 0,
+      "fallback": "declined with follow-up",
+      "total": 0,
+      "trace": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "firstMs": 183,
+      "ms": 183,
+      "issues": [
+        "no eligible result"
+      ],
+      "violations": []
+    },
+    {
+      "id": 35,
+      "city": "Pune",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D0423"
+      ],
+      "total": 286,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 460,
+      "ms": 629,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 36,
+      "city": "Chennai",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D2096"
+      ],
+      "openCategoryItems": 125,
+      "total": 368,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 516,
+      "ms": 677,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 37,
+      "city": "Bengaluru",
+      "steps": [
+        "preview",
+        "placed"
+      ],
+      "selected": [
+        "D1806"
+      ],
+      "total": 272,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "firstMs": 372,
+      "ms": 513,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 38,
+      "city": "Mumbai",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D1390"
+      ],
+      "total": 471,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 295,
+      "ms": 295,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 39,
+      "city": "Delhi",
+      "steps": [
+        "clarify"
+      ],
+      "selected": [],
+      "total": 0,
+      "trace": [
+        "view_cart"
+      ],
+      "firstMs": 181,
+      "ms": 181,
+      "issues": [],
+      "violations": []
+    },
+    {
+      "id": 40,
+      "city": "Hyderabad",
+      "steps": [
+        "alternative"
+      ],
+      "selected": [
+        "D1432"
+      ],
+      "total": 272,
+      "trace": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "view_cart"
+      ],
+      "firstMs": 325,
+      "ms": 325,
+      "issues": [],
+      "violations": []
+    }
+  ]
+}

@@ -23,4 +23,4 @@ Links expire after 30 minutes. Replacement, stop sharing, a host profile edit, e
 
 Run `npm test`, `npm run eval`, `npm run inspector` and `npm run build` followed by `npm run test:ui`. See [Inspector runtime notes](MCP.md) for Windows. Stop the local demo servers before running Playwright. The 40 supplied intents are separate from [feature integration tests](src/features.test.ts) and [browser journeys](tests/ui.spec.ts).
 
-Vercel is paused. Apply migration 005 in addition to earlier migrations before hosted use. Verify HTTPS microphone permissions, streaming through the hosted proxy, database connection load, session expiry and real cross-device links before claiming live support.
+Phase 10 deployed the app with migration 005. See [production notes](DEPLOYMENT.md). Verify HTTPS microphone permissions, streaming through the hosted proxy, database connection load, session expiry and real cross-device links before claiming live support.

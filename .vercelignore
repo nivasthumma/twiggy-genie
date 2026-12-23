@@ -8,3 +8,4 @@ web/.next/
 tests/
 test-results/
 playwright-report/
+web/out/

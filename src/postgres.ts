@@ -24,12 +24,22 @@ export function postgres() {
   pool.on("error", (err) =>
     console.error("Idle PostgreSQL connection failed", err.name),
   );
+  // Neon uses transaction pooling. Local settings must be applied per transaction.
+  const production = process.env.TWIGGY_SCHEMA === "twiggy_live";
   const db: Store = {
     ...connection(pool),
+    ...(production
+      ? {
+          query: <T>(sql: string, params?: any[]) =>
+            db.transaction((tx) => tx.query<T>(sql, params)),
+        }
+      : {}),
     async transaction(work) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        if (production)
+          await client.query("SET LOCAL search_path TO twiggy_live");
         const result = await work(connection(client));
         await client.query("COMMIT");
         return result;

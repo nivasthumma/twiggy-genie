@@ -76,9 +76,9 @@ runner. The planned agent must never read them to select a response.
 6. Open src/test.ts. Explain why two identical evaluator requests get different
    profiles, why attaching another ID fails and why the second budget stays 500.
 
-This is a local API. The email is an unverified login identifier. Before public
-deployment plan for HTTPS, hosted PostgreSQL, account recovery, session cleanup,
-evaluator data retention and deployment-aware rate limits. The current limiter
+The hosted API uses HTTPS and pooled Neon PostgreSQL. Email is an unverified
+login identifier. Account recovery, session cleanup, evaluator data retention
+and distributed rate limiting remain operational follow-ups. The current limiter
 shares 60 authentication and evaluation requests per minute per IP in one process.
 MCP uses the same bearer middleware as the commerce API.
 
@@ -116,3 +116,21 @@ flowchart LR
 
 See [Genie](GENIE.md) for the per-turn transaction, approval lifecycle,
 evaluation methodology and runtime limitations.
+
+## Production topology
+
+```mermaid
+flowchart LR
+  Browser --> CDN[Vercel static Next.js export]
+  Browser -->|API and SSE| Express[Singapore Node function]
+  Inspector -->|POST /mcp| Express
+  Express -->|transaction-local search path| Neon[(Neon twiggy_live)]
+  Express -->|on-instance inference| MiniLM[Verified ONNX and tokenizer]
+```
+
+A single function serves all API paths and MCP. The project uses a static
+Next.js export to avoid an extra server proxy. Connections are pooled per
+warm instance. Every production transaction selects the dedicated schema
+with SET LOCAL, which resets at commit or rollback. The preview and production
+schemas share a database and role. This is logical separation, not a separate
+security boundary. See [deployment notes](DEPLOYMENT.md).

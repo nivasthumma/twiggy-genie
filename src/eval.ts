@@ -1,21 +1,12 @@
-import { PGlite } from "@electric-sql/pglite";
-import { once } from "node:events";
+import { testTarget } from "./test-target.ts";
 import { writeFileSync } from "node:fs";
-import { seed, readData } from "../db/data.ts";
-import { createApp } from "./app.ts";
+import { readData } from "../db/data.ts";
 import { setup } from "./model.ts";
-
-// Fix the evaluation mode so fixtures never go to an external model.
 delete process.env.GENIE_LLM_URL;
-await setup();
+if (!process.env.TWIGGY_LIVE_URL) await setup();
 const data = readData(".local/source.zip");
-const db = new PGlite();
-await seed(db, data);
-const server = (await createApp(db)).listen(0, "127.0.0.1");
-await once(server, "listening");
-const addr = server.address();
-if (!addr || typeof addr === "string") throw Error("No port");
-const base = "http://127.0.0.1:" + addr.port + "/api/";
+const target = await testTarget();
+const base = target.base + "/api/";
 const rows: {
   id: number;
   city: string;
@@ -31,7 +22,7 @@ const rows: {
   violations: string[];
 }[] = [];
 try {
-  for (const sample of data.eval_intents) {
+  async function scenario(sample: (typeof data.eval_intents)[number]) {
     const { id, text, profile, expect } = sample;
     const issues: string[] = [],
       violations: string[] = [],
@@ -87,11 +78,15 @@ try {
       total: number | undefined;
     try {
       token = (await post("eval/token", { budget: 500, ...profile })).token;
-      const before = async () =>
-        Number(
-          (await db.query<{ n: number }>("SELECT count(*)::int n FROM orders"))
-            .rows[0].n,
-        );
+      const before = async () => {
+        const response = await fetch(base + "orders", {
+          headers: { authorization: "Bearer " + token },
+        });
+        if (!response.ok) throw Error("Order check failed " + response.status);
+        const history = await response.json();
+        if (!Array.isArray(history)) throw Error("Invalid order history");
+        return history.length;
+      };
       const initial = await before();
       const reply = await chat(text);
       if ((await before()) !== initial || trace.includes("place_order"))
@@ -274,6 +269,10 @@ try {
       violations.join(","),
     );
   }
+  const width = target.live ? 4 : 1;
+  for (let i = 0; i < data.eval_intents.length; i += width)
+    await Promise.all(data.eval_intents.slice(i, i + width).map(scenario));
+  rows.sort((a, b) => a.id - b.id);
   const avg = (key: "ms" | "firstMs" | "calls") =>
     Number(
       (
@@ -284,6 +283,7 @@ try {
       ).toFixed(2),
     );
   const summary = {
+    ...(target.live ? { origin: target.base, concurrency: width } : {}),
     cases: rows.length,
     passed: rows.filter((r) => !r.issues.length && !r.violations.length).length,
     violations: rows.reduce((n, r) => n + r.violations.length, 0),
@@ -298,7 +298,7 @@ try {
   };
   console.log(summary);
   writeFileSync(
-    "eval-results.json",
+    target.live ? "live-results.json" : "eval-results.json",
     JSON.stringify({ summary, rows }, null, 2) + "\n",
   );
   if (
@@ -307,6 +307,5 @@ try {
   )
     process.exitCode = 1;
 } finally {
-  server.close();
-  await db.close();
+  await target.close();
 }

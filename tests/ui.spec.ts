@@ -65,8 +65,8 @@ test("mobile preferences, chat and cart", async ({ page }) => {
 test("account and isolated history", async ({ page }) => {
   await page.locator(".account").click();
   await page.getByText("Create an account").click();
-  await page.getByLabel("Email").fill("test@example.org");
-  await page.getByLabel("Password").fill("Sample-password-123");
+  await page.getByLabel("Email").fill(`demo-${crypto.randomUUID()}@example.org`);
+  await page.getByLabel("Password").fill(crypto.randomUUID());
   await page.getByText("Create account", { exact: true }).click();
   await expect(page.locator(".account")).toHaveText("Account");
   await page.getByText("My orders").click();

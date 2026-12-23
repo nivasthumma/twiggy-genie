@@ -1,13 +1,38 @@
 # Twiggy Genie
 
+[Open the live app](https://twiggy-genie-weld-eta.vercel.app/) · [Deployment and walkthrough](DEPLOYMENT.md) · [Live results](live-results.json)
+
+## Phase 10 public verification
+
+The public MCP endpoint is `https://twiggy-genie-weld-eta.vercel.app/mcp`.
+Use `https://twiggy-genie-weld-eta.vercel.app/api` for the PowerShell base below.
+Keep the returned bearer token active until testing is complete. Inspector verified
+discovery and all eight calls including checkout, tracking and cancellation.
+All eight public Chrome journeys passed, including SSE and a separate group
+browser context. Speech APIs were simulated. All 40 local backend tests passed.
+
+| Live evaluation | Result |
+| --- | ---: |
+| Original tasks satisfied | 35/40 (87.5%) |
+| Verified fallbacks, counted separately | 5/5 |
+| Detected constraint violations | 0 |
+| Mean tool calls | 6.60 |
+| Mean first chat response | 837.92 ms |
+| Mean total chat time per case | 990.55 ms |
+| External model API spend | $0 |
+
+Four scenarios ran concurrently over HTTPS. Times include network transit for chat,
+excluding profile setup, order verification requests and user think time. MiniLM
+runs inside the function. Compute, hosting and database usage are excluded.
+
+
 Next.js food ordering assistant with a TypeScript agent, eight MCP tools, Express and PostgreSQL.
 See the [frontend demo and AI walkthrough](FRONTEND.md). After setup run `npm start` and `npm run dev` in separate terminals.
 See [Commerce API and PowerShell demo](COMMERCE.md) for search, carts, checkout and tracking.
 The [MCP connection guide](MCP.md) covers all eight tools and Inspector tests.
 See [Phase 5 guardrails](GUARDRAILS.md) for hard limits, approval flow and tests.
 [Genie chat and evaluation guide](GENIE.md) covers POST /api/chat, streaming,
-model setup and the eight-tool walkthrough. App deployment is paused.
-Hosted PostgreSQL was tested separately in Phase 5.
+model setup and the eight-tool walkthrough. The live deployment uses hosted PostgreSQL.
 
 ## Reviewer access and feature status
 
@@ -21,7 +46,7 @@ for configuration. Local mode needs no hosted database or paid model key.
 
 ## Phase 9 · Local feature demo
 
-See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migration 005. Deployment remains paused. [The Phase 8 audit](AUDIT.md) is a historical snapshot.
+See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migration 005.  [The Phase 8 audit](AUDIT.md) is a historical snapshot.
 
 ## Phase 9 local results
 
@@ -78,7 +103,7 @@ The tests use isolated in-memory databases and the cached ZIP.
 
 ## Try the API
 
-After seeding, run `npm start` to apply migration 002 and listen on 127.0.0.1
+After seeding, run `npm start` to apply migrations 002–005 and listen on 127.0.0.1
 (port 3001 by default). Stop the server before running seed or verify.
 In a second PowerShell window, create a disposable evaluator and read its profile.
 
@@ -142,3 +167,6 @@ and documented the local results and remaining submission gaps.
 Phase 9 — Codex implemented the six local features, migration 005 and automated
 coverage. Speech tests use browser API doubles. Real microphone and speaker
 behavior depends on the device, browser permissions and speech provider.
+
+Phase 10 — Codex configured Vercel and Neon, verified live MCP and intent flows,
+extended the test tools to accept an HTTPS origin and prepared the submission materials.

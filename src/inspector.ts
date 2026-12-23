@@ -1,19 +1,9 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { once } from "node:events";
+import { testTarget } from "./test-target.ts";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
-import { seed, readData } from "../db/data.ts";
-import { createApp } from "./app.ts";
-
-const db = new PGlite();
-await seed(db, readData(".local/source.zip"));
-const server = (await createApp(db)).listen(0, "127.0.0.1");
-await once(server, "listening");
+const { base, close } = await testTarget();
 try {
-  const addr = server.address();
-  assert(addr && typeof addr !== "string");
-  const base = "http://127.0.0.1:" + addr.port;
   const response = await fetch(base + "/api/eval/token", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -47,7 +37,7 @@ try {
       { timeout: 120000 },
     ).catch((e) => {
       throw Error(
-        String(e.code+" "+e.signal+" "+e.stdout + " " + e.stderr)
+        String(e.code + " " + e.signal + " " + e.stdout + " " + e.stderr)
           .replaceAll(token, "[redacted]")
           .slice(-450),
       );
@@ -87,6 +77,5 @@ try {
   );
   console.log("Inspector passed discovery and all eight tool calls");
 } finally {
-  server.close();
-  await db.close();
+  await close();
 }
