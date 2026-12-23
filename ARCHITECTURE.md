@@ -53,3 +53,31 @@ atomically with order creation after explicit approval.
 
 **Why keep intents separate?** Expected answers belong to the evaluation
 runner. The planned agent must never read them to select a response.
+
+## Phase 2 walkthrough
+
+1. Start in api/server.ts. One process owns the local database. createApp
+   checks the migration ledger and adds accounts and sessions once.
+2. Trace signup in api/app.ts. Zod validates incoming JSON at runtime.
+   TypeScript checks code during development but cannot validate an HTTP payload.
+   A transaction creates a profile, account, empty cart and session. Duplicate
+   email rolls everything back. Evaluators skip the email account only.
+3. In api/auth.ts, scrypt derives a password hash with a random per-account
+   salt. Login repeats the derivation and compares the bytes. A session uses
+   a random 32-byte bearer secret. Only its SHA-256 digest goes in the database.
+   This lets logout revoke one session immediately. The trade-off is a database
+   lookup per authenticated request. Keep raw bearer tokens private.
+4. Authentication identifies the caller. Authorization limits what that caller
+   can access. The middleware resolves an unexpired session and supplies the
+   user ID to SQL. Both profile routes scope their queries to that ID.
+5. A profile replacement increments the cart version in the same transaction.
+   A changed allergy can invalidate a previously safe meal. Future checkout
+   must compare versions and revalidate every dish.
+6. Open api/test.ts. Explain why two identical evaluator requests get different
+   profiles, why attaching another ID fails and why the second budget stays 500.
+
+This is a local API. The email is an unverified login identifier. Before public
+deployment plan for HTTPS, hosted PostgreSQL, account recovery, session cleanup,
+evaluator data retention and deployment-aware rate limits. The current limiter
+shares 60 authentication and evaluation requests per minute per IP in one process.
+MCP bearer integration remains pending.

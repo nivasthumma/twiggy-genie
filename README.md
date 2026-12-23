@@ -1,7 +1,7 @@
 # Twiggy Genie
 
-Phase 1 provides the TypeScript data layer for an MCP food ordering project.
-Authentication, checkout logic, MCP, chat and agent evaluations are pending.
+Local TypeScript and PostgreSQL data layer with an Express authentication and profile API.
+Checkout, MCP, chat, hosted deployment and agent evaluations are pending.
 
 ## Run locally
 
@@ -23,6 +23,35 @@ Expect 120 restaurants in six cities, nine closed, 120 menus of 25 dishes,
 and 40 intent fixtures. Importing fixtures does not measure agent success.
 The test uses its own in-memory database and the cached ZIP.
 
+## Try the API
+
+After seeding, run `npm start` to apply migration 002 and listen on 127.0.0.1
+(port 3001 by default). Stop the server before running seed or verify.
+In a second PowerShell window, create a disposable evaluator and read its profile.
+
+```powershell
+$base = 'http://127.0.0.1:3001/api'
+$body = '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
+$session = Invoke-RestMethod -Method Post -Uri "$base/eval/token" -ContentType 'application/json' -Body $body
+$headers = @{ Authorization = "Bearer $($session.token)" }
+Invoke-RestMethod -Uri "$base/profile" -Headers $headers
+Invoke-RestMethod -Method Post -Uri "$base/auth/logout" -Headers $headers
+```
+
+| Route | JSON input or effect |
+| --- | --- |
+| POST /api/auth/signup | email, password (12–128 characters), profile (the object above) |
+| POST /api/auth/login | email and password |
+| POST /api/eval/token | Profile only. Creates a fresh identity each time |
+| GET /api/profile | Current bearer user's profile |
+| PUT /api/profile | Full replacement. Omitted address and coordinates are cleared |
+| POST /api/auth/logout | Revokes this bearer session |
+
+The first three routes return `{"token":"..."}`. Sessions last 24 hours.
+Use a dataset city, a diet of veg, jain, nonveg or eggetarian, a string array
+of allergens and a nonnegative integer rupee budget. Address is optional.
+Supply lat and lng together. Use synthetic data locally.
+
 See [architecture and walkthrough](ARCHITECTURE.md).
 
 ## AI usage log
@@ -30,3 +59,6 @@ See [architecture and walkthrough](ARCHITECTURE.md).
 Phase 1 — OpenAI Codex inspected the archive, wrote the schema, importer,
 verification, tests and documentation, ran local checks and adjusted the spice
 constraint after the first import failed.
+
+Phase 2 — Codex implemented local authentication, session management, profile
+routes, database migration and HTTP tests, then ran tests and verified migrations.
