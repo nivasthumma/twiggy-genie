@@ -1,1 +1,6 @@
-{ "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }] }
+{
+  "rewrites": [
+    { "source": "/mcp", "destination": "/api" },
+    { "source": "/api/(.*)", "destination": "/api" }
+  ]
+}

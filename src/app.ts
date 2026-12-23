@@ -1,3 +1,4 @@
+import {mcp} from './mcp.ts'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
@@ -75,6 +76,7 @@ export async function createApp(db:Store, migrate=true) {
     res.locals.digest = digest(token)
     next()
   })
+  app.all('/mcp',mcp(db))
   app.post('/api/auth/logout',async (_req,res) => {
     await db.query('DELETE FROM sessions WHERE digest=$1',[res.locals.digest])
     res.sendStatus(204)
@@ -100,9 +102,12 @@ export async function createApp(db:Store, migrate=true) {
     else if (err instanceof z.ZodError || err.status===400) res.status(400).json({error:'Invalid request'})
     else if (err.status===413) res.sendStatus(413)
     else if (err.code==='23505') res.status(409).json({error:'Account already registered'})
-    else res.status(500).json({error:'Internal error'})
+    else {
+      console.error('Request failure',_req.path,err.name,err.code)
+      if(process.env.NODE_TEST_CONTEXT) console.error(err.message)
+      res.status(500).json({error:'Internal error'})
+    }
   }
   app.use(errors)
   return app
 }
-

@@ -80,8 +80,15 @@ This is a local API. The email is an unverified login identifier. Before public
 deployment plan for HTTPS, hosted PostgreSQL, account recovery, session cleanup,
 evaluator data retention and deployment-aware rate limits. The current limiter
 shares 60 authentication and evaluation requests per minute per IP in one process.
-MCP bearer integration remains pending.
+MCP uses the same bearer middleware as the commerce API.
 
 ## Phase 3
 
 See [commerce, confirmation flow and Vercel architecture](COMMERCE.md).
+
+## Phase 4
+
+External clients send authenticated Streamable HTTP requests to /mcp.
+The handler creates an SDK server bound to one principal per request.
+Express REST routes and MCP tools share the same commerce service and
+PostgreSQL records. See [tool schemas and the Inspector walkthrough](MCP.md).

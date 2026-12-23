@@ -155,139 +155,116 @@ function validate(c: Awaited<ReturnType<typeof cart>>) {
   if (new Set(c.items.map((i) => i.restaurant_id)).size > 1)
     throw new CommerceError("Choose one restaurant");
 }
-const checkout = z.strictObject({
+export const checkout = z.strictObject({
   confirmation_id: z.uuid(),
   confirmed: z.literal(true),
   approve_budget: z.boolean().optional(),
   confirm_high_value: z.boolean().optional(),
 });
-export function commerce(db: Store) {
-  const api = Router();
+
+export function service(db: Store, userId: string) {
   function run<T>(id: string, fn: (tx: Query, p: Customer) => Promise<T>) {
     return db.transaction(async (tx) => fn(tx, await customer(tx, id)));
   }
-  for (const menu of [false, true]) {
-    api.get(
-      menu ? "/restaurants/:id/menu" : "/restaurants",
-      async (req, res) => {
-        const f = filters.parse(req.query);
-        const rid = menu
-          ? restaurantId.parse((req.params as { id: string }).id)
+  return {
+    lookup(query: unknown, restaurant?: string) {
+      const f = filters.parse(query);
+      const menu = restaurant !== undefined;
+      const rid = menu ? restaurantId.parse(restaurant) : null;
+      return run(userId, async (tx, p) => {
+        const { rows } = await tx.query<Dish>(
+          selectDish +
+            joinDish +
+            " WHERE r.city=$1 AND ($2::text IS NULL OR r.id=$2) ORDER BY r.rating DESC,d.price,d.id",
+          [p.city, rid],
+        );
+        if (menu && !rows.length)
+          throw new CommerceError("Restaurant unavailable", 404);
+        const matches = rows
+          .filter(
+            (d) =>
+              d.is_open &&
+              compatible(p, d) &&
+              (!f.cuisine ||
+                d.cuisine.toLowerCase() === f.cuisine.toLowerCase()) &&
+              (!f.q ||
+                [d.name, d.restaurant].some((s) =>
+                  s.toLowerCase().includes(f.q!.toLowerCase()),
+                )) &&
+              (f.veg !== "true" || d.veg_type === "veg") &&
+              d.price <= (f.max_price ?? Infinity) &&
+              d.restaurant_rating >= f.min_rating &&
+              d.spice_level >= f.min_spice &&
+              eta(p, d) <= (f.max_eta ?? Infinity),
+          )
+          .map((d) => ({ ...d, eta: eta(p, d) }));
+        if (menu)
+          return {
+            is_open: rows[0].is_open,
+            estimated_location: p.estimated,
+            items: matches,
+          };
+        return Object.values(
+          Object.groupBy(matches, (d) => d.restaurant_id),
+        ).map((group) => {
+          const list = group!,
+            d = list[0];
+          return {
+            id: d.restaurant_id,
+            name: d.restaurant,
+            cuisine: d.cuisine,
+            rating: d.restaurant_rating,
+            min_price: d.price,
+            eta: Math.min(...list.map((x) => x.eta)),
+            estimated_location: p.estimated,
+            matching_dishes: list.length,
+          };
+        });
+      });
+    },
+    view: () => run(userId, cart),
+    edit(method: "post" | "put" | "delete", body: unknown, dish?: string) {
+      const input =
+        method === "post"
+          ? z
+              .strictObject({ dish_id: dishId, quantity: quantity.default(1) })
+              .parse(body)
           : null;
-        res.json(
-          await run(res.locals.userId, async (tx, p) => {
-            const { rows } = await tx.query<Dish>(
-              selectDish +
-                joinDish +
-                " WHERE r.city=$1 AND ($2::text IS NULL OR r.id=$2) ORDER BY r.rating DESC,d.price,d.id",
-              [p.city, rid],
-            );
-            if (menu && !rows.length)
-              throw new CommerceError("Restaurant unavailable", 404);
-            const matches = rows
-              .filter(
-                (d) =>
-                  d.is_open &&
-                  compatible(p, d) &&
-                  (!f.cuisine ||
-                    d.cuisine.toLowerCase() === f.cuisine.toLowerCase()) &&
-                  (!f.q ||
-                    [d.name, d.restaurant].some((s) =>
-                      s.toLowerCase().includes(f.q!.toLowerCase()),
-                    )) &&
-                  (f.veg !== "true" || d.veg_type === "veg") &&
-                  d.price <= (f.max_price ?? Infinity) &&
-                  d.restaurant_rating >= f.min_rating &&
-                  d.spice_level >= f.min_spice &&
-                  eta(p, d) <= (f.max_eta ?? Infinity),
-              )
-              .map((d) => ({ ...d, eta: eta(p, d) }));
-            if (menu)
-              return {
-                is_open: rows[0].is_open,
-                estimated_location: p.estimated,
-                items: matches,
-              };
-            return Object.values(
-              Object.groupBy(matches, (d) => d.restaurant_id),
-            ).map((group) => {
-              const list = group!,
-                d = list[0];
-              return {
-                id: d.restaurant_id,
-                name: d.restaurant,
-                cuisine: d.cuisine,
-                rating: d.restaurant_rating,
-                min_price: d.price,
-                eta: Math.min(...list.map((x) => x.eta)),
-                estimated_location: p.estimated,
-                matching_dishes: list.length,
-              };
-            });
-          }),
-        );
-      },
-    );
-  }
-  api.get("/cart", async (_, res) => {
-    res.json(await run(res.locals.userId, cart));
-  });
-  for (const method of ["post", "put", "delete"] as const) {
-    api[method](
-      method === "post" ? "/cart/items" : "/cart/items/:id",
-      async (req, res) => {
-        const input =
-          method === "post"
-            ? z
-                .strictObject({
-                  dish_id: dishId,
-                  quantity: quantity.default(1),
-                })
-                .parse(req.body)
-            : null;
-        const id =
-          input?.dish_id ?? dishId.parse((req.params as { id: string }).id);
-        res.json(
-          await run(res.locals.userId, async (tx, p) => {
-            const current = await cart(tx, p);
-            const old = current.items.find((i) => i.dish_id === id);
-            if (!input && !old)
-              throw new CommerceError("Cart item missing", 404);
-            if (method === "delete")
-              await tx.query(
-                "DELETE FROM cart_items WHERE user_id=$1 AND dish_id=$2",
-                [p.id, id],
-              );
-            else {
-              const n = input
-                ? quantity.parse((old?.quantity ?? 0) + input.quantity)
-                : z.strictObject({ quantity }).parse(req.body).quantity;
-              if (
-                !(await tx.query("SELECT id FROM dishes WHERE id=$1", [id]))
-                  .rows.length
-              )
-                throw new CommerceError("Dish missing", 404);
-              await tx.query(
-                `INSERT INTO cart_items VALUES($1,$2,$3) ON CONFLICT(user_id,dish_id)
+      const id = input?.dish_id ?? dishId.parse(dish);
+      return run(userId, async (tx, p) => {
+        const current = await cart(tx, p);
+        const old = current.items.find((i) => i.dish_id === id);
+        if (!input && !old) throw new CommerceError("Cart item missing", 404);
+        if (method === "delete")
+          await tx.query(
+            "DELETE FROM cart_items WHERE user_id=$1 AND dish_id=$2",
+            [p.id, id],
+          );
+        else {
+          const n = input
+            ? quantity.parse((old?.quantity ?? 0) + input.quantity)
+            : z.strictObject({ quantity }).parse(body).quantity;
+          if (
+            !(await tx.query("SELECT id FROM dishes WHERE id=$1", [id])).rows
+              .length
+          )
+            throw new CommerceError("Dish missing", 404);
+          await tx.query(
+            `INSERT INTO cart_items VALUES($1,$2,$3) ON CONFLICT(user_id,dish_id)
  DO UPDATE SET quantity=excluded.quantity`,
-                [p.id, id, n],
-              );
-              validate(await cart(tx, p));
-            }
-            await tx.query(
-              "UPDATE carts SET version=version+1 WHERE user_id=$1",
-              [p.id],
-            );
-            p.version++;
-            return cart(tx, p);
-          }),
-        );
-      },
-    );
-  }
-  api.post("/orders/preview", async (_, res) => {
-    res.json(
-      await run(res.locals.userId, async (tx, p) => {
+            [p.id, id, n],
+          );
+          validate(await cart(tx, p));
+        }
+        await tx.query("UPDATE carts SET version=version+1 WHERE user_id=$1", [
+          p.id,
+        ]);
+        p.version++;
+        return cart(tx, p);
+      });
+    },
+    preview: () =>
+      run(userId, async (tx, p) => {
         const snapshot = await cart(tx, p);
         validate(snapshot);
         const result = await tx.query(
@@ -297,12 +274,9 @@ export function commerce(db: Store) {
         );
         return { ...snapshot, ...(result.rows[0] as object) };
       }),
-    );
-  });
-  api.post("/orders", async (req, res) => {
-    const input = checkout.parse(req.body);
-    res.status(201).json(
-      await run(res.locals.userId, async (tx, p) => {
+    place(body: unknown) {
+      const input = checkout.parse(body);
+      return run(userId, async (tx, p) => {
         const current = await cart(tx, p);
         validate(current);
         const {
@@ -338,52 +312,85 @@ export function commerce(db: Store) {
           p.id,
         ]);
         return order;
-      }),
-    );
-  });
-  for (const cancel of [false, true]) {
-    api[cancel ? "post" : "get"](
-      cancel ? "/orders/:id/cancel" : "/orders/:id",
-      async (req, res) => {
-        const id = z.uuid().parse((req.params as { id: string }).id);
-        res.json(
-          await db.transaction(async (tx) => {
-            const {
-              rows: [order],
-            } = await tx.query<{ status: string; age: number }>(
-              `SELECT id,total,status,created_at,
+      });
+    },
+    order(orderId: string, cancel = false) {
+      const id = z.uuid().parse(orderId);
+      return db.transaction(async (tx) => {
+        const {
+          rows: [order],
+        } = await tx.query<{ status: string; age: number }>(
+          `SELECT id,total,status,created_at,
  extract(epoch from clock_timestamp()-created_at)::float8 age FROM orders
  WHERE id=$1 AND user_id=$2 FOR UPDATE`,
-              [id, res.locals.userId],
-            );
-            if (!order) throw new CommerceError("Order missing", 404);
-            const stages = [
-              "PLACED",
-              "ACCEPTED",
-              "PREPARING",
-              "OUT_FOR_DELIVERY",
-              "DELIVERED",
-              "CANCELLED",
-            ];
-            const stage = Math.min(4, Math.floor(order.age / 30));
-            const index = Math.max(stage, stages.indexOf(order.status));
-            if (cancel && index >= 2)
-              throw new CommerceError("Cancellation window closed");
-            const status = cancel ? "CANCELLED" : stages[index];
-            if (status !== order.status)
-              await tx.query("UPDATE orders SET status=$1 WHERE id=$2", [
-                status,
-                id,
-              ]);
-            const items = await tx.query(
-              "SELECT dish_id,quantity,unit_price FROM order_items WHERE order_id=$1 ORDER BY dish_id",
-              [id],
-            );
-            return { ...order, status, items: items.rows };
-          }),
+          [id, userId],
         );
-      },
+        if (!order) throw new CommerceError("Order missing", 404);
+        const stages = [
+          "PLACED",
+          "ACCEPTED",
+          "PREPARING",
+          "OUT_FOR_DELIVERY",
+          "DELIVERED",
+          "CANCELLED",
+        ];
+        const stage = Math.min(4, Math.floor(order.age / 30));
+        const index = Math.max(stage, stages.indexOf(order.status));
+        if (cancel && index >= 2)
+          throw new CommerceError("Cancellation window closed");
+        const status = cancel ? "CANCELLED" : stages[index];
+        if (status !== order.status)
+          await tx.query("UPDATE orders SET status=$1 WHERE id=$2", [
+            status,
+            id,
+          ]);
+        const items = await tx.query(
+          "SELECT dish_id,quantity,unit_price FROM order_items WHERE order_id=$1 ORDER BY dish_id",
+          [id],
+        );
+        return { ...order, status, items: items.rows };
+      });
+    },
+  };
+}
+
+export function commerce(db: Store) {
+  const api = Router();
+  api.get("/restaurants", async (req, res) => {
+    res.json(await service(db, res.locals.userId).lookup(req.query));
+  });
+  api.get("/restaurants/:id/menu", async (req, res) => {
+    res.json(
+      await service(db, res.locals.userId).lookup(req.query, req.params.id),
     );
-  }
+  });
+  api.get("/cart", async (_, res) => {
+    res.json(await service(db, res.locals.userId).view());
+  });
+  api.post("/cart/items", async (req, res) => {
+    res.json(await service(db, res.locals.userId).edit("post", req.body));
+  });
+  api.put("/cart/items/:id", async (req, res) => {
+    res.json(
+      await service(db, res.locals.userId).edit("put", req.body, req.params.id),
+    );
+  });
+  api.delete("/cart/items/:id", async (req, res) => {
+    res.json(
+      await service(db, res.locals.userId).edit("delete", null, req.params.id),
+    );
+  });
+  api.post("/orders/preview", async (_, res) => {
+    res.json(await service(db, res.locals.userId).preview());
+  });
+  api.post("/orders", async (req, res) => {
+    res.status(201).json(await service(db, res.locals.userId).place(req.body));
+  });
+  api.get("/orders/:id", async (req, res) => {
+    res.json(await service(db, res.locals.userId).order(req.params.id));
+  });
+  api.post("/orders/:id/cancel", async (req, res) => {
+    res.json(await service(db, res.locals.userId).order(req.params.id, true));
+  });
   return api;
 }

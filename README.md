@@ -1,7 +1,13 @@
 # Twiggy Genie
 
 Local TypeScript and PostgreSQL data layer with an Express authentication and profile API.
-See [Commerce API and PowerShell demo](COMMERCE.md) for search, carts, checkout and tracking. MCP, chat, hosted deployment and agent evaluations are pending.
+See [Commerce API and PowerShell demo](COMMERCE.md) for search, carts, checkout and tracking.
+The [MCP connection guide](MCP.md) covers all eight tools and Inspector tests.
+Chat, hosted deployment and agent evaluations are pending.
+
+Use POST /api/eval/token as shown below. Connect via Streamable HTTP at
+`http://127.0.0.1:3001/mcp` with `Authorization: Bearer <token>`.
+For hosted use, replace the local origin with the deployment URL.
 
 ## Run locally
 
@@ -64,3 +70,6 @@ Phase 2 — Codex implemented local authentication, session management, profile
 routes, database migration and HTTP tests, then ran tests and verified migrations.
 
 Phase 3 — Codex implemented commerce routes, order simulation, PostgreSQL adapter, Vercel entry point, integration tests and walkthrough. All 13 tests passed locally, including the PostgreSQL protocol test.
+
+Phase 4 — Codex extracted the shared commerce service, implemented the eight
+MCP tools and transport, added protocol checks and ran the Inspector CLI.
