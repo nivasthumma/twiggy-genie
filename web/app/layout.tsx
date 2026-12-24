@@ -1,6 +1,7 @@
 import "@fontsource-variable/dm-sans/index.css";
 import "@fontsource-variable/manrope/index.css";
 import "./style.css";
+import "./future.css";
 export const metadata = {
   title: "Twiggy Genie • Food ordering",
   description:

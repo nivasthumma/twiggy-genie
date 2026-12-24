@@ -10,7 +10,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: process.env.TWIGGY_LIVE_URL ? undefined : [
-    { command: "node tests/server.ts", port: 3001, timeout: 90000 },
+    { command: "node tests/server.ts", port: Number(process.env.TWIGGY_TEST_PORT || 3001), timeout: 90000 },
     { command: "npm run web -- -p 3100", url: "http://127.0.0.1:3100" },
   ],
 });

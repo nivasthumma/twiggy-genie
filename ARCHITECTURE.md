@@ -134,3 +134,9 @@ warm instance. Every production transaction selects the dedicated schema
 with SET LOCAL, which resets at commit or rollback. The preview and production
 schemas share a database and role. This is logical separation, not a separate
 security boundary. See [deployment notes](DEPLOYMENT.md).
+
+## Local changes through Phase 16
+
+The Discover view uses the authenticated restaurant and menu routes, with debounced queries and an explicit handoff to chat for checkout. Four local SVG storefronts depict fictional venues. The home view uses the profile and orders already fetched during refresh. It displays the last non-cancelled order, while the usual-order action requests a fresh suggestion through the agent. The optional tour holds its step in React state.
+
+Migration 006 adds a nullable favorite_cuisine to accounts. Only an explicit chat command saves a catalog cuisine. The agent scores up to six eligible menus for time-based suggestions to bound tool calls. This can miss better dishes farther down the list. New logins do not restore pending checkout approvals.

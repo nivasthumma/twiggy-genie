@@ -1,5 +1,15 @@
 # Genie frontend walkthrough
 
+## Discover and compare · local redesign
+
+Use the local commands below to see the redesigned app. The production URL still serves the earlier release.
+
+1. Choose **Discover** or **Explore menus**. Search for masala dosa. Filter to 30 minutes and sort by lowest price. Prices and minimum delivery times on the restaurant list can come from different dishes. Open the menu to see each dish's own estimate.
+2. Select **Compare** on two dishes from one restaurant, then **Compare dishes**. Check price, rating, spice, allergen labels and what each choice would cost with the current cart. Add one dish.
+3. The budget meter shows the difference from your profile default. The budget filter changes what you see. A hard spending limit entered in chat is separately enforced on the server.
+4. Choose **Review in chat**. The agent generates a fresh preview. Direct menu additions use authenticated commerce routes and do not produce an MCP trace. Checkout, tracking and cancellation use the existing backend.
+5. Use the sun or moon control to change theme. The animated Genie illustration respects reduced-motion preferences.
+
 ## Run the demo
 
 Follow [local setup](README.md#run-locally) once. Use two terminals in the repository root.
@@ -37,4 +47,4 @@ Stop the local servers first. With the model and original dataset cached, run `n
 
 **What are the limitations?**
 
-This is a simulation. Menu labels cannot certify allergy safety. Delivery time uses a city estimate without coordinates. The artwork illustrates prompts and doesn't guarantee inventory. The Phase 6 evaluation measured 35/40 tasks. The browser checks cover representative journeys separately. Hosting remains paused. The local rewrite target must be replaced or routed to the hosted backend before deployment.
+This is a simulation. Menu labels cannot certify allergy safety. Delivery time uses a city estimate without coordinates. The artwork illustrates prompts and doesn't guarantee inventory. The [live evaluation](live-results.json) measured 35/40 tasks. Browser checks cover representative journeys separately. The [Vercel deployment](DEPLOYMENT.md) routes API and MCP requests to the hosted backend.

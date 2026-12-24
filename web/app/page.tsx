@@ -1,4 +1,7 @@
 "use client";
+import { Compass } from "lucide-react";
+import { Discover, Orb } from "./discover";
+
 import { Voice, Group, streamOrders } from "./extras";
 import { UsersRound, History, Sunrise } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +27,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import {
+  diets,
   api,
   chat,
   money,
@@ -82,24 +86,143 @@ function Trace({ turn: t }: { turn: Turn }) {
     </details>
   );
 }
-function Welcome({ send, busy }: { send: (s: string) => void; busy: boolean }) {
+function Tour({ close }: { close: () => void }) {
+  const [step, next] = useState(0);
+  const slides = [
+    [
+      "Set your preferences",
+      "Open Preferences to set your city, diet, allergens and budget before choosing food.",
+    ],
+    [
+      "Find a meal",
+      "Use Discover to compare dishes or ask Genie for a recommendation with For now.",
+    ],
+    [
+      "Review and track",
+      "Review the cart and confirm explicitly. Track the simulated delivery in My orders.",
+    ],
+  ];
+  return (
+    <Modal title="Quick tour" close={close}>
+      <div className="guide" key={step} aria-hidden="true">
+        {step === 0 ? (
+          <SlidersHorizontal />
+        ) : step === 1 ? (
+          <Compass />
+        ) : (
+          <Truck />
+        )}
+      </div>
+      <div role="status" aria-atomic="true">
+        <small>Step {step + 1} of 3</small>
+        <h3>{slides[step][0]}</h3>
+        <p>{slides[step][1]}</p>
+      </div>
+      <div className="between tourActions">
+        <button
+          className="link"
+          onClick={() => (step ? next(step - 1) : close())}
+        >
+          {step ? "Back" : "Skip"}
+        </button>
+        <button
+          className="primary"
+          onClick={() => (step === 2 ? close() : next(step + 1))}
+        >
+          {step === 2 ? "Start exploring" : "Next"}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+function Welcome({
+  profile,
+  orders,
+  send,
+  busy,
+  account,
+}: {
+  profile: Profile;
+  orders: Order[];
+  account: boolean;
+  send: (s: string) => void;
+  busy: boolean;
+}) {
+  const [tour, setTour] = useState(false);
+  const cap = Math.min(300, profile.budget);
+  const recent = orders.find(
+    (o) => o.status !== "CANCELLED" && o.names?.length,
+  );
   return (
     <div className="welcome">
+      {tour && <Tour close={() => setTour(false)} />}
+      <Orb />
       <div className="eyebrow">
-        <Sparkles /> Order with Genie
+        <Sparkles /> Genie • food assistant
       </div>
       <h1>
-        What are you <em>craving?</em>
+        {recent ? (
+          <>
+            Welcome <em>back</em>
+          </>
+        ) : (
+          <>
+            What are you <em>craving?</em>
+          </>
+        )}
       </h1>
-      <p>Tell me your mood, budget or dietary needs. I’ll find a match.</p>
+      <div className="myHome">
+        <span>
+          {profile.city} / {diets[profile.diet]} / {money(profile.budget)}
+        </span>
+        <button className="link" onClick={() => setTour(true)}>
+          Quick tour
+        </button>
+      </div>
+      {recent && (
+        <button
+          disabled={busy}
+          className="again link"
+          onClick={() => send("My usual")}
+        >
+          Last order: {recent.names?.join(", ")} · Suggest my usual
+        </button>
+      )}
+      <p>
+        {account ? (
+          <>
+            Try "Remember I like South Indian" or{" "}
+            <button
+              className="link"
+              disabled={busy}
+              onClick={() => send("What do you remember?")}
+            >
+              check my memory
+            </button>
+            .
+          </>
+        ) : (
+          "Tell me your mood, budget or dietary needs. I'll find a match."
+        )}
+      </p>
       <div className="ideas">
         {ideas.map(([label, query, sub], i) => (
-          <button key={label} disabled={busy} onClick={() => send(query)}>
+          <button
+            key={label}
+            disabled={busy}
+            onClick={() =>
+              send(
+                i === 0
+                  ? "Find me something spicy under " + cap + " INR"
+                  : query,
+              )
+            }
+          >
             <div className={"dish dish" + i} />
             <div className="tile">
               <div>
                 <b>{label}</b>
-                <small>{sub}</small>
+                <small>{i === 0 ? "Under " + money(cap) : sub}</small>
               </div>
               <ArrowUpRight />
             </div>
@@ -119,7 +242,7 @@ export default function Page() {
     [draft, setDraft] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [dark, setDark] = useState(false);
+    [dark, setDark] = useState(true);
   const [turns, setTurns] = useState<Turn[]>([]),
     [action, setAction] = useState(false),
     [cancelId, setCancelId] = useState(""),
@@ -132,7 +255,7 @@ export default function Page() {
     [link, setLink] = useState(""),
     [spoken, setSpoken] = useState(false),
     [trackingError, setTrackingError] = useState("");
-  const latest = orders[0];
+  const latest = orders.find(active) ?? orders[0];
   const quantity = cart.items.reduce((n, i) => n + i.quantity, 0);
   const open = (name: string) => {
     setPanel(name);
@@ -203,7 +326,7 @@ export default function Page() {
     }
   }
   useEffect(() => {
-    setDark(localStorage.getItem("twiggy-theme") === "dark");
+    setDark(localStorage.getItem("twiggy-theme") !== "light");
     const saved = sessionStorage.getItem("twiggy");
     if (saved) {
       const { value, member } = JSON.parse(saved);
@@ -272,7 +395,7 @@ export default function Page() {
   useEffect(() => {
     const el = thread.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [turns, page]);
+  }, [turns, page, busy, activeIds]);
   function send(raw: string) {
     const message = raw.trim();
     if (!message || locked.current) return;
@@ -395,8 +518,28 @@ export default function Page() {
       await refresh(t);
     });
   }
+  function discover() {
+    if (locked.current) return;
+    setPanel("");
+    void run(async () => {
+      await guest();
+      setPage("discover");
+    });
+  }
+  async function addDish(id: string) {
+    await run(async () => {
+      const updated = await api<Cart>("cart/items", await guest(), {
+        dish_id: id,
+        quantity: 1,
+      });
+      setCart(updated);
+      setAction(false);
+    });
+  }
   const basket = (
     <Basket
+      budget={profile.budget}
+      explore={discover}
       cart={cart}
       busy={busy}
       review={() => send("Review order")}
@@ -422,6 +565,9 @@ export default function Page() {
   const selected = orders.find((o) => o.id === focus);
   return (
     <div className={"shell" + (dark ? " dark" : "")}>
+      <a className="skipMain" href="#mainContent">
+        Skip to main content
+      </a>
       <header>
         <div className="bar">
           <button className="brand" onClick={() => setPage("chat")}>
@@ -430,17 +576,24 @@ export default function Page() {
               Twiggy <i>Genie</i>
             </span>
           </button>
-          <nav>
+          <nav aria-label="Main">
             {(
               [
                 ["chat", "Genie chat", MessagesSquare],
+                ["discover", "Discover", Compass],
                 ["orders", "My orders", ReceiptText],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
                 key={String(id)}
                 aria-current={page === id ? "page" : undefined}
-                onClick={() => (id === "chat" ? setPage("chat") : goOrders())}
+                onClick={() =>
+                  id === "discover"
+                    ? discover()
+                    : id === "chat"
+                      ? setPage("chat")
+                      : goOrders()
+                }
               >
                 <Icon />
                 {String(label)}
@@ -455,6 +608,7 @@ export default function Page() {
             </button>
             <button
               aria-label="Toggle theme"
+              aria-pressed={dark}
               className="icon theme"
               onClick={() => {
                 localStorage.setItem("twiggy-theme", dark ? "light" : "dark");
@@ -482,7 +636,7 @@ export default function Page() {
           </div>
         </div>
       </header>
-      <main>
+      <main id="mainContent" tabIndex={-1}>
         <div className="workspace">
           {!panel && alert}
           {page === "chat" ? (
@@ -532,7 +686,13 @@ export default function Page() {
                 </button>
               )}
               {!turns.length ? (
-                <Welcome busy={busy} send={send} />
+                <Welcome
+                  orders={orders}
+                  profile={profile}
+                  account={account}
+                  busy={busy}
+                  send={send}
+                />
               ) : (
                 <div
                   ref={thread}
@@ -551,7 +711,16 @@ export default function Page() {
                           <div className="answer">
                             <strong>Genie</strong>
                             <Trace turn={t} />
-                            <div className="response">
+                            {!r && t.trace.length > 0 && (
+                              <div className="thinking" role="status">
+                                {tools[t.trace.at(-1)!] ?? t.trace.at(-1)}…
+                              </div>
+                            )}
+                            <div
+                              className="response"
+                              aria-live="polite"
+                              aria-atomic="true"
+                            >
                               {t.text || (
                                 <span className="eta">
                                   <LoaderCircle className="spin" />
@@ -674,6 +843,17 @@ export default function Page() {
                 </div>
               </div>
             </>
+          ) : page === "discover" ? (
+            <Discover
+              key={JSON.stringify(profile)}
+              token={token.current}
+              cart={cart}
+              profile={profile}
+              busy={busy}
+              add={addDish}
+              review={() => setPage("chat")}
+              checkout={() => send("Review order")}
+            />
           ) : (
             <div className="history">
               <button

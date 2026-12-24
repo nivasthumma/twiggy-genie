@@ -1,0 +1,797 @@
+.shell {
+  --bg: #f6f8ff;
+  --paper: #fff;
+  --ink: #15243a;
+  --muted: #52627a;
+  --line: #dce2f0;
+  --wash: #edeaff;
+  --accent: #5244b8;
+  --orange: #9b4a15;
+  --glow: #9385ff22;
+  --sky: #38d6d415;
+  --berry: #a884ff;
+  --mint: #69efd7;
+  background:
+    radial-gradient(ellipse at 31% 30%, var(--glow), transparent 44%),
+    radial-gradient(ellipse at 92% 90%, var(--sky), transparent 46%), var(--bg);
+}
+.shell.dark {
+  --bg: #090e1c;
+  --paper: #131b2e;
+  --ink: #f4f6ff;
+  --muted: #a9b5ce;
+  --line: #293451;
+  --wash: #1d3141;
+  --accent: #70efdc;
+  --orange: #ffd59c;
+  --glow: #6842cd34;
+  --sky: #15d6d414;
+}
+.shell header {
+  background: color-mix(in srgb, var(--bg) 75%, var(--paper));
+  border-color: var(--line);
+}
+.brand svg rect,
+.bot > svg rect {
+  fill: #5548cc;
+}
+.brand svg path:nth-child(3),
+.bot > svg path:nth-child(3) {
+  stroke: #5548cc;
+}
+.brand svg path:last-child,
+.bot > svg path:last-child {
+  fill: var(--mint);
+}
+.shell nav {
+  gap: 18px;
+}
+.shell nav button {
+  font-size: 14px;
+}
+.shell h1 {
+  font-family: "Manrope Variable", sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  font-size: clamp(35px, 4vw, 56px);
+  line-height: 1.16;
+}
+.shell em {
+  font-style: normal;
+  color: var(--accent);
+}
+.dark em,
+.dark .brand i {
+  background: linear-gradient(115deg, #70f8dc, #7ccbff 47%, #c6abff);
+  background-clip: text;
+  color: transparent;
+}
+.welcome .eyebrow {
+  display: none;
+}
+.shell .welcome {
+  padding: 8px 0 16px;
+  width: min(100%, 680px);
+  margin: auto;
+}
+.orb {
+  display: block;
+  width: clamp(134px, 21vh, 216px);
+  margin: 0 auto -5px;
+  filter: drop-shadow(0 0 21px #627bfb6b);
+  animation: float 5s ease-in-out infinite;
+}
+@keyframes float {
+  50% {
+    transform: translateY(-5px);
+    filter: drop-shadow(0 0 29px #8e7cff99);
+  }
+}
+.shell .ideas {
+  margin-top: clamp(12px, 2.9vh, 32px);
+}
+.shell .ideas button {
+  position: relative;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px #060b1811;
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+}
+.shell .ideas button:hover {
+  border-color: var(--accent);
+  box-shadow: 0 10px 24px #34256940;
+}
+.shell .dish {
+  aspect-ratio: 1.37;
+}
+.shell .tile {
+  padding: 12px 14px;
+}
+.shell .compose {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--paper), var(--paper)) padding-box,
+    linear-gradient(118deg, #5cc7ccab, #777cd48a, #9369dfa8) border-box;
+  box-shadow: 0 0 40px #7056d614;
+}
+.shell .compose:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.dark textarea::placeholder {
+  color: var(--muted);
+}
+.shell .composeWrap {
+  margin-top: 0;
+}
+.shell .panel,
+.shell .place,
+.shell .quick button {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--paper) 90%, var(--glow)),
+    var(--paper)
+  );
+  border: 1px solid var(--line);
+}
+.shell .panel {
+  box-shadow: 0 12px 26px #080e2110;
+}
+.shell .panel .nothing {
+  padding: 22px 0;
+}
+.shell .nothing > svg {
+  filter: drop-shadow(0 0 14px var(--glow));
+}
+.shell .quick button:hover,
+.shell .place:hover {
+  border-color: var(--accent);
+}
+.shell .primary,
+.shell .send,
+.shell .mobileBag small,
+.shell .track .done span,
+.shell .track .now span {
+  background: #5b4bcb;
+  color: white;
+}
+.dark .primary,
+.dark .send,
+.dark .mobileBag small,
+.dark .track .done span,
+.dark .track .now span {
+  background: linear-gradient(120deg, #78f7d4, #77dfff);
+  color: #081c30;
+}
+.shell .primary:hover:enabled,
+.shell .send:hover:enabled {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+.shell .user {
+  background: linear-gradient(125deg, #5845c2, #4c47af);
+}
+.shell .trace summary,
+.shell .live {
+  border: 1px solid var(--line);
+}
+.trace li {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+.trace li span {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.thinking {
+  font-size: 13px;
+  color: var(--accent);
+}
+.meter {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 10px 0;
+}
+.meter > div {
+  height: 6px;
+  background: var(--line);
+  border-radius: 10px;
+  margin: 8px 0;
+}
+.meter > div span {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+  transition: width 0.4s;
+  background: linear-gradient(90deg, #8679ff, #36c4ac);
+}
+.meter > div span.excess {
+  background: linear-gradient(90deg, #f6ab64, #f57283);
+}
+.timeline li {
+  position: relative;
+}
+.timeline li:not(:last-child):after {
+  content: "";
+  position: absolute;
+  top: calc(50% + 10px);
+  left: 9px;
+  width: 2px;
+  height: 16px;
+  background: var(--line);
+}
+.timeline li.done:after {
+  background: var(--accent);
+}
+.timeline .now span {
+  box-shadow:
+    0 0 0 4px var(--wash),
+    0 0 16px var(--sky);
+}
+.discover {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.discover h1 {
+  font-size: clamp(26px, 3vw, 38px);
+  overflow-wrap: anywhere;
+}
+.searchbox,
+.context,
+.facets,
+.stars,
+.foodicon,
+.place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.context,
+.facets,
+.basketLink,
+.stars {
+  font-size: 13px;
+  color: var(--accent);
+}
+.searchbox {
+  margin: 15px 0 12px;
+  padding: 0 15px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.searchbox:focus-within {
+  border-color: var(--accent);
+}
+.searchbox input[type="search"] {
+  background: transparent;
+  border: none;
+  margin: 0;
+  outline: none;
+  padding: 12px 0;
+}
+.facets {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.facets button,
+.facets select {
+  font-size: 13px;
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  background: var(--paper);
+  border-radius: 20px;
+  color: var(--ink);
+}
+.facets button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--wash);
+}
+.facets select {
+  width: auto;
+  margin: 0 0 0 auto;
+}
+.basketLink {
+  padding: 6px 12px;
+  background: var(--wash);
+  border-radius: 14px;
+  margin-bottom: 10px;
+}
+.results {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  padding: 2px 5px 12px 2px;
+}
+.entries {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+.place {
+  padding: 16px;
+  border-radius: 17px;
+  text-align: left;
+  width: 100%;
+  gap: 12px;
+}
+.place .name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.place small {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.place small svg {
+  width: 15px;
+  height: 15px;
+  color: var(--orange);
+  vertical-align: middle;
+}
+.stars {
+  gap: 4px;
+  color: var(--orange);
+}
+.stars svg {
+  fill: currentColor;
+  width: 14px;
+}
+.foodicon {
+  width: 36px;
+  height: 42px;
+  justify-content: center;
+  background: var(--wash);
+  border-radius: 12px;
+  color: var(--accent);
+}
+.tint1 {
+  background: #9777ef24;
+  color: var(--berry);
+}
+.tint2 {
+  background: #e29a5720;
+  color: var(--orange);
+}
+.tint3 {
+  background: #41a7de22;
+  color: #51b4f0;
+}
+@media (max-height: 835px) and (min-width: 761px) {
+  .shell .welcome {
+    width: min(100%, 78vh);
+    padding: 0 0 10px;
+  }
+  .orb {
+    width: 17vh;
+  }
+  .shell h1 {
+    font-size: min(5.4vh, 4vw);
+  }
+  .shell .ideas {
+    margin-top: 14px;
+  }
+  .shell .tile {
+    padding: 9px 11px;
+    font-size: 14px;
+  }
+  .shell .welcome p {
+    font-size: 14px;
+  }
+}
+@media (max-height: 700px) and (min-width: 761px) {
+  .orb {
+    width: 78px;
+  }
+  .shell .dish {
+    aspect-ratio: 1.8;
+  }
+}
+@media (max-width: 1060px) {
+  .shell nav {
+    gap: 8px;
+  }
+  .shell .brand {
+    font-size: 19px;
+  }
+  .shell .actions {
+    gap: 6px;
+  }
+  .shell nav button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 900px) {
+  .shell nav button {
+    gap: 4px;
+  }
+  .shell .brand {
+    font-size: 17px;
+  }
+  .shell .brand svg {
+    width: 31px;
+  }
+  .shell nav {
+    gap: 5px;
+  }
+}
+@media (max-width: 760px) {
+  .shell nav {
+    justify-content: space-around;
+  }
+  .shell h1 {
+    font-size: clamp(26px, 7.3vw, 39px);
+  }
+  .shell .dish {
+    aspect-ratio: 1.12;
+  }
+  .shell .tile {
+    padding: 6px 3px;
+  }
+  .shell .ideas button {
+    border-radius: 14px;
+  }
+  .shell .welcome {
+    max-width: 480px;
+  }
+  .shell .orb {
+    width: min(20vh, 165px);
+  }
+  .shell .welcome p {
+    font-size: 14px;
+    max-width: 300px;
+  }
+  .shell .facets {
+    gap: 4px;
+  }
+  .facets select,
+  .facets button {
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+  .facets button svg {
+    display: none;
+  }
+  .discover p {
+    font-size: 13px;
+  }
+  .place {
+    padding: 12px;
+  }
+  .shell .welcome {
+    padding: 4px 0 10px;
+  }
+}
+@media (max-width: 760px) and (max-height: 740px) {
+  .shell .orb {
+    width: 90px;
+  }
+  .shell .welcome p {
+    display: none;
+  }
+  .shell .ideas {
+    margin-top: 10px;
+  }
+  .shell .welcome h1 {
+    margin: 6px 0;
+  }
+  .shell .tile {
+    min-height: 40px;
+  }
+}
+@media (max-width: 370px) {
+  .shell nav button {
+    font-size: 12px;
+  }
+  .facets select,
+  .facets button {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .shell .brand {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb {
+    animation: none;
+  }
+}
+.pairing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 15px;
+}
+.pairing > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.pairing h3 {
+  min-height: 54px;
+  align-items: flex-start;
+  line-height: 1.3;
+}
+.pairing strong {
+  font-size: 24px;
+  color: var(--accent);
+}
+.modal .pairing p {
+  margin: 0;
+  font-size: 14px;
+}
+.pairing svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+  color: var(--accent);
+}
+.pairing .primary {
+  margin-top: auto;
+}
+.shell .comparePick {
+  font-size: 12px;
+  gap: 4px;
+  padding: 5px 0 0;
+}
+.comparePick[aria-pressed="true"] {
+  color: var(--orange);
+}
+.compareBar {
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--muted);
+  gap: 3px;
+}
+.compareBar .secondary {
+  font-size: 13px;
+  padding: 6px 9px;
+}
+@media (max-width: 450px) {
+  .pairing > div {
+    padding: 10px;
+  }
+  .pairing h3 {
+    font-size: 14px;
+  }
+  .pairing .primary {
+    padding: 10px;
+  }
+  .compareBar,
+  .compareBar .secondary {
+    font-size: 12px;
+  }
+  .shell .tile {
+    font-size: 12px;
+  }
+}
+@media (min-width: 761px) and (max-height: 720px) {
+  .shell .dish {
+    aspect-ratio: 1.45;
+  }
+}
+
+.venue {
+  position: relative;
+  overflow: hidden;
+  flex-wrap: wrap;
+  background-image: linear-gradient(
+    120deg,
+    transparent 55%,
+    var(--wash)
+  ) !important;
+}
+.venue .name {
+  flex-basis: 125px;
+}
+.venue .foodicon {
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 7px 0;
+}
+.perks span {
+  background: var(--wash);
+  color: var(--accent);
+  font-size: 11px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.shimmer {
+  margin-top: 14px;
+}
+.shimmer div,
+.thinking {
+  background: linear-gradient(
+    110deg,
+    var(--wash) 25%,
+    transparent 48%,
+    var(--wash) 68%
+  );
+  background-size: 240% 100%;
+  animation: sweep 1.7s linear infinite;
+}
+.shimmer div {
+  height: 132px;
+  border-radius: 18px;
+}
+@keyframes sweep {
+  to {
+    background-position: -240% 0;
+  }
+}
+.journey {
+  background: var(--wash);
+  color: var(--accent);
+  padding: 14px;
+  border-radius: 16px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.routeArt {
+  margin: 8px 15px;
+  position: relative;
+  height: 64px;
+}
+.routeArt > svg {
+  width: 100%;
+  height: 64px;
+}
+.routeArt span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: var(--accent);
+  color: var(--wash);
+  padding: 6px;
+  border-radius: 50%;
+  display: flex;
+  transition:
+    top 0.8s,
+    left 0.8s;
+  box-shadow: 0 0 0 5px #44cea633;
+}
+.routeArt span svg {
+  width: 17px;
+  height: 17px;
+}
+.journey:not([data-stage="4"]) path:last-child {
+  animation: travel 1.2s linear infinite;
+}
+@keyframes travel {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey path,
+  .thinking,
+  .shimmer div {
+    animation: none !important;
+  }
+  .routeArt span {
+    transition: none;
+  }
+}
+
+.storefront {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3.2;
+  object-fit: cover;
+  border-radius: 11px;
+}
+.caption {
+  grid-column: 1/-1;
+}
+.myHome,
+.tourActions,
+.guide {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+.myHome {
+  font-size: 13px;
+  color: var(--accent);
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 6px;
+}
+.myHome button,
+.again {
+  min-height: 32px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.shell .again {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.guide {
+  background:
+    radial-gradient(ellipse at bottom, #819bf04d, transparent 70%), var(--wash);
+  color: var(--accent);
+  border-radius: 22px;
+  margin: 18px 0;
+  padding: 28px;
+  animation: arrive 0.38s ease-out;
+}
+.guide svg {
+  width: 62px;
+  height: 62px;
+  stroke-width: 1.4;
+}
+.tourActions {
+  justify-content: space-between;
+  margin-top: 24px;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.skipMain {
+  position: fixed;
+  left: 12px;
+  top: 8px;
+  z-index: 100;
+  background: #fff;
+  color: #123;
+  padding: 12px;
+  border-radius: 8px;
+  transform: translateY(-150%);
+}
+.skipMain:focus {
+  transform: none;
+}
+.shell :is(a, button, select, textarea, input, summary):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--wash);
+}
+.shell .welcome {
+  overflow-y: auto;
+  min-height: 0;
+  scroll-padding: 8px;
+}
+@media (max-height: 760px) {
+  .shell .welcome .orb {
+    width: 88px;
+  }
+  .shell .welcome h1 {
+    margin: 4px 0;
+  }
+  .shell .myHome {
+    margin-bottom: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell *,
+  .shell *::before,
+  .shell *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

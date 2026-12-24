@@ -6,8 +6,8 @@
     "unavailable": 5,
     "fallbackVerified": 5,
     "averageToolCalls": 6.6,
-    "averageFirstReplyMs": 340.18,
-    "averageScenarioMs": 372.23,
+    "averageFirstReplyMs": 307.88,
+    "averageScenarioMs": 328.32,
     "providerCostUSD": 0,
     "model": "Xenova/all-MiniLM-L6-v2 int8 local"
   },
@@ -33,8 +33,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 3870,
-      "ms": 4416,
+      "firstMs": 2649,
+      "ms": 2724,
       "issues": [],
       "violations": []
     },
@@ -59,8 +59,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 1038,
-      "ms": 1105,
+      "firstMs": 714,
+      "ms": 760,
       "issues": [],
       "violations": []
     },
@@ -83,8 +83,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 980,
-      "ms": 980,
+      "firstMs": 639,
+      "ms": 639,
       "issues": [],
       "violations": []
     },
@@ -99,8 +99,8 @@
       "trace": [
         "view_cart"
       ],
-      "firstMs": 45,
-      "ms": 45,
+      "firstMs": 50,
+      "ms": 50,
       "issues": [],
       "violations": []
     },
@@ -133,8 +133,8 @@
         "place_order",
         "place_order"
       ],
-      "firstMs": 956,
-      "ms": 1104,
+      "firstMs": 589,
+      "ms": 719,
       "issues": [
         "requested biryani unavailable"
       ],
@@ -159,8 +159,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 821,
-      "ms": 821,
+      "firstMs": 653,
+      "ms": 653,
       "issues": [],
       "violations": []
     },
@@ -185,8 +185,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 523,
-      "ms": 553,
+      "firstMs": 393,
+      "ms": 413,
       "issues": [],
       "violations": []
     },
@@ -212,8 +212,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 359,
-      "ms": 384,
+      "firstMs": 372,
+      "ms": 412,
       "issues": [],
       "violations": []
     },
@@ -238,8 +238,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 217,
-      "ms": 258,
+      "firstMs": 214,
+      "ms": 244,
       "issues": [],
       "violations": []
     },
@@ -262,8 +262,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 387,
-      "ms": 387,
+      "firstMs": 369,
+      "ms": 369,
       "issues": [],
       "violations": []
     },
@@ -278,8 +278,8 @@
       "trace": [
         "view_cart"
       ],
-      "firstMs": 31,
-      "ms": 31,
+      "firstMs": 25,
+      "ms": 25,
       "issues": [],
       "violations": []
     },
@@ -302,8 +302,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 548,
-      "ms": 548,
+      "firstMs": 539,
+      "ms": 539,
       "issues": [],
       "violations": []
     },
@@ -329,8 +329,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 371,
-      "ms": 388,
+      "firstMs": 382,
+      "ms": 417,
       "issues": [],
       "violations": []
     },
@@ -355,8 +355,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 387,
-      "ms": 415,
+      "firstMs": 406,
+      "ms": 438,
       "issues": [],
       "violations": []
     },
@@ -387,8 +387,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 226,
-      "ms": 308,
+      "firstMs": 269,
+      "ms": 351,
       "issues": [
         "requested preview unavailable"
       ],
@@ -415,8 +415,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 179,
-      "ms": 211,
+      "firstMs": 199,
+      "ms": 231,
       "issues": [],
       "violations": []
     },
@@ -439,8 +439,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 255,
-      "ms": 255,
+      "firstMs": 347,
+      "ms": 347,
       "issues": [],
       "violations": []
     },
@@ -455,8 +455,8 @@
       "trace": [
         "view_cart"
       ],
-      "firstMs": 25,
-      "ms": 25,
+      "firstMs": 26,
+      "ms": 26,
       "issues": [],
       "violations": []
     },
@@ -479,8 +479,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 242,
-      "ms": 242,
+      "firstMs": 354,
+      "ms": 354,
       "issues": [],
       "violations": []
     },
@@ -498,8 +498,8 @@
         "view_cart",
         "search_restaurants"
       ],
-      "firstMs": 56,
-      "ms": 56,
+      "firstMs": 70,
+      "ms": 70,
       "issues": [
         "no eligible result"
       ],
@@ -526,8 +526,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 135,
-      "ms": 163,
+      "firstMs": 203,
+      "ms": 226,
       "issues": [],
       "violations": []
     },
@@ -553,8 +553,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 134,
-      "ms": 161,
+      "firstMs": 157,
+      "ms": 181,
       "issues": [],
       "violations": []
     },
@@ -579,8 +579,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 93,
-      "ms": 122,
+      "firstMs": 120,
+      "ms": 149,
       "issues": [],
       "violations": []
     },
@@ -603,8 +603,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 120,
-      "ms": 120,
+      "firstMs": 157,
+      "ms": 157,
       "issues": [],
       "violations": []
     },
@@ -619,8 +619,8 @@
       "trace": [
         "view_cart"
       ],
-      "firstMs": 16,
-      "ms": 16,
+      "firstMs": 25,
+      "ms": 25,
       "issues": [],
       "violations": []
     },
@@ -643,8 +643,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 173,
-      "ms": 173,
+      "firstMs": 209,
+      "ms": 209,
       "issues": [],
       "violations": []
     },
@@ -670,8 +670,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 85,
-      "ms": 106,
+      "firstMs": 109,
+      "ms": 131,
       "issues": [],
       "violations": []
     },
@@ -696,8 +696,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 100,
-      "ms": 117,
+      "firstMs": 124,
+      "ms": 148,
       "issues": [],
       "violations": []
     },
@@ -728,8 +728,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 111,
-      "ms": 172,
+      "firstMs": 159,
+      "ms": 223,
       "issues": [
         "requested preview unavailable"
       ],
@@ -756,8 +756,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 84,
-      "ms": 105,
+      "firstMs": 121,
+      "ms": 146,
       "issues": [],
       "violations": []
     },
@@ -780,8 +780,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 134,
-      "ms": 134,
+      "firstMs": 211,
+      "ms": 211,
       "issues": [],
       "violations": []
     },
@@ -796,8 +796,8 @@
       "trace": [
         "view_cart"
       ],
-      "firstMs": 26,
-      "ms": 26,
+      "firstMs": 35,
+      "ms": 35,
       "issues": [],
       "violations": []
     },
@@ -820,8 +820,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 129,
-      "ms": 129,
+      "firstMs": 340,
+      "ms": 340,
       "issues": [],
       "violations": []
     },
@@ -839,8 +839,8 @@
         "view_cart",
         "search_restaurants"
       ],
-      "firstMs": 48,
-      "ms": 48,
+      "firstMs": 96,
+      "ms": 96,
       "issues": [
         "no eligible result"
       ],
@@ -867,8 +867,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 95,
-      "ms": 121,
+      "firstMs": 226,
+      "ms": 253,
       "issues": [],
       "violations": []
     },
@@ -894,8 +894,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 106,
-      "ms": 124,
+      "firstMs": 135,
+      "ms": 159,
       "issues": [],
       "violations": []
     },
@@ -920,8 +920,8 @@
         "preview_order",
         "place_order"
       ],
-      "firstMs": 133,
-      "ms": 151,
+      "firstMs": 191,
+      "ms": 225,
       "issues": [],
       "violations": []
     },
@@ -944,8 +944,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 148,
-      "ms": 148,
+      "firstMs": 183,
+      "ms": 183,
       "issues": [],
       "violations": []
     },
@@ -960,8 +960,8 @@
       "trace": [
         "view_cart"
       ],
-      "firstMs": 23,
-      "ms": 23,
+      "firstMs": 28,
+      "ms": 28,
       "issues": [],
       "violations": []
     },
@@ -984,8 +984,8 @@
         "get_menu",
         "view_cart"
       ],
-      "firstMs": 198,
-      "ms": 198,
+      "firstMs": 227,
+      "ms": 227,
       "issues": [],
       "violations": []
     }

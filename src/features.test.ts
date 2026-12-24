@@ -84,6 +84,57 @@ test("group ordering and private memory over authenticated HTTP", async (t) => {
   assert(menu.items.length);
   assert(!("address" in menu));
   const dish_id = initial.cart.items[0].dish_id;
+  await t.test("group edits respect the host's explicit cap", async () => {
+    const owner = (await request("eval/token", "", profile)).token;
+    const cap = initial.cart.items[0].unit_price;
+    assert(cap > 0);
+    await request("cart/items", owner, {
+      dish_id,
+      quantity: 1,
+      limits: { max_total: cap },
+    });
+    const invitation = await request("group", owner, {});
+    await request("group/menu", guest, { ...invitation, dish_id }, 409);
+    assert.equal((await request("cart", owner)).total, cap);
+  });
+  await t.test(
+    "a guest edit between approvals requires two fresh approvals",
+    async () => {
+      const owner = (await request("eval/token", "", profile)).token;
+      const preview = await say("Order 10 masala dosa", owner);
+      assert(preview.cart.total > 2000);
+      const invitation = await request("group", owner, {});
+      assert.equal((await say("yes", owner)).kind, "reconfirm");
+      await request("group/menu", guest, {
+        ...invitation,
+        dish_id: preview.cart.items[0].dish_id,
+      });
+      assert.equal((await say("yes", owner)).kind, "rejected");
+      assert.equal((await say("review order", owner)).kind, "preview");
+      assert.equal((await say("yes", owner)).kind, "reconfirm");
+      assert.deepEqual(await request("orders", owner), []);
+      assert.equal((await say("yes", owner)).kind, "placed");
+      assert.equal((await request("orders", owner)).length, 1);
+    },
+  );
+  await t.test(
+    "profile changes invalidate both the group link and preview",
+    async () => {
+      const owner = (await request("eval/token", "", profile)).token;
+      await request("cart/items", owner, { dish_id, quantity: 1 });
+      const invitation = await request("group", owner, {});
+      const preview = await request("orders/preview", owner, {});
+      await request("profile", owner, { ...profile, budget: 800 }, 200, "PUT");
+      await request("group/menu", guest, invitation, 404);
+      await request(
+        "orders",
+        owner,
+        { confirmation_id: preview.confirmation_id, confirmed: true },
+        409,
+      );
+      assert.deepEqual(await request("orders", owner), []);
+    },
+  );
   const restricted = (
     await request("eval/token", "", {
       ...profile,

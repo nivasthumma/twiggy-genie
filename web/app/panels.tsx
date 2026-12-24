@@ -1,5 +1,5 @@
 import {
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -77,10 +77,15 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!;
+    const opener = document.activeElement;
     d.showModal();
-    return () => d.close();
+    return () => {
+      d.close();
+      if (opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
@@ -343,6 +348,8 @@ function Bag() {
   );
 }
 export function Basket({
+  budget,
+  explore,
   cart: c,
   change,
   review,
@@ -350,6 +357,8 @@ export function Basket({
   clear,
 }: {
   cart: Cart;
+  budget: number;
+  explore: () => void;
   change: (id: string, n: number) => void;
   review: () => void;
   busy: boolean;
@@ -371,11 +380,9 @@ export function Basket({
         <div className="nothing">
           <Bag />
           <h3>Your cart is empty</h3>
-          <p>
-            Ask Genie for a recommendation
-            <br />
-            to get started.
-          </p>
+          <button className="link explore" disabled={busy} onClick={explore}>
+            Explore menus <ArrowRight />
+          </button>
         </div>
       ) : (
         <>
@@ -420,6 +427,30 @@ export function Basket({
           <div className="between bill">
             <strong>Total</strong>
             <strong>{money(c.total)}</strong>
+          </div>
+          <div className="meter">
+            <small className="between">
+              <b>Default budget</b>
+              <span>
+                {money(c.total)} / {money(budget)}
+              </span>
+            </small>
+            <div>
+              <span
+                className={c.total > budget ? "excess" : ""}
+                style={{
+                  width:
+                    Math.min(100, (c.total / Math.max(budget, 1)) * 100) + "%",
+                }}
+              />
+            </div>
+            <small>
+              {money(Math.abs(budget - c.total))}{" "}
+              {budget < c.total ? "over budget" : "remaining"}
+            </small>
+            {c.limits?.max_total !== undefined && (
+              <small>Hard limit · {money(c.limits.max_total)}</small>
+            )}
           </div>
           <div className="eta">
             <Clock3 />
@@ -469,17 +500,65 @@ export function Tracking({
       {index < 0 ? (
         <strong>Cancelled</strong>
       ) : (
-        <ol>
-          {stages.map((s, i) => (
-            <li
-              className={i === index ? "now" : i < index ? "done" : ""}
-              key={s}
-            >
-              <span>{i <= index && <Check />}</span>
-              {labels[s]}
-            </li>
-          ))}
-        </ol>
+        <>
+          <div className="journey" data-stage={index}>
+            <div className="between">
+              <b>
+                {
+                  [
+                    "Order received",
+                    "Kitchen confirmed",
+                    "Cooking your meal",
+                    "On the way",
+                    "Enjoy your meal",
+                  ][index]
+                }
+              </b>
+              <small>{index + 1} / 5</small>
+            </div>
+            <div className="routeArt" aria-hidden="true">
+              <svg viewBox="0 0 240 64" preserveAspectRatio="none">
+                <path
+                  d="M0 16H240M0 48H240M48 0V64M112 0V64M186 0V64M10 64L100 0M146 64L230 0"
+                  stroke="currentColor"
+                  opacity=".14"
+                  strokeWidth="5"
+                />
+                <path
+                  d="M0 44H70Q80 44 80 34V26Q80 16 90 16H150Q160 16 160 26V34Q160 44 170 44H240"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeDasharray="5 4"
+                  fill="none"
+                />
+              </svg>
+              <span
+                style={{
+                  left: [0, 21, 47, 78, 100][index] + "%",
+                  top: index === 2 ? 16 : 44,
+                }}
+              >
+                <Truck />
+              </span>
+            </div>
+            <div className="between">
+              <small>Kitchen</small>
+              <small>Simulated route</small>
+              <small>Home</small>
+            </div>
+          </div>
+          <ol className="timeline">
+            {stages.map((s, i) => (
+              <li
+                className={i === index ? "now" : i < index ? "done" : ""}
+                key={s}
+              >
+                <span>{i <= index && <Check />}</span>
+                {labels[s]}
+              </li>
+            ))}
+          </ol>
+        </>
       )}
       {active(o) && index < 2 && (
         <button

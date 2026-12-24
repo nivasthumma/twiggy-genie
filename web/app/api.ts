@@ -10,6 +10,7 @@ export type Profile = {
 export type Cart = {
   items: {
     dish_id: string;
+    restaurant_id: string;
     name: string;
     quantity: number;
     unit_price: number;

@@ -1,5 +1,7 @@
 # Phase 8 · India AI Open Round 2
 
+> Historical snapshot. [Phase 9](PHASE9.md) added preference memory, SSE tracking and bonus features. [Phase 10](DEPLOYMENT.md) deployed the [public app](https://twiggy-genie-weld-eta.vercel.app/). The gaps below describe the earlier revision.
+
 This is a local audit against the supplied AccioJob brief. Mandatory features count on the live link. The brief weights the project and walkthrough equally. No official grade or hidden-test outcome is available.
 
 ## Why five requests remain unfulfilled

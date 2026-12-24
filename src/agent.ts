@@ -263,22 +263,76 @@ async function turn(
         : ask("Your cart is empty. What would you like?");
     const offer = state.offer;
     delete state.offer;
+    const preference = /^remember (?:that )?i (?:like|love|prefer) (.+)$/.exec(
+      s,
+    );
+    if (
+      preference ||
+      s === "forget my preference" ||
+      s === "what do you remember"
+    ) {
+      const {
+        rows: [account],
+      } = await db.query<{ favorite_cuisine: string | null }>(
+        "SELECT favorite_cuisine FROM accounts WHERE user_id=$1",
+        [user],
+      );
+      if (!account)
+        return ask("Sign in to remember a favorite cuisine across sessions.");
+      if (s === "what do you remember")
+        return ask(
+          account.favorite_cuisine
+            ? "You prefer " +
+                account.favorite_cuisine +
+                ". Say 'forget my preference' to clear it."
+            : "No favorite cuisine saved yet.",
+        );
+      let favorite: string | null = null;
+      if (preference) {
+        const {
+          rows: [match],
+        } = await db.query<{ cuisine: string }>(
+          "SELECT cuisine FROM restaurants WHERE lower(cuisine)=$1 LIMIT 1",
+          [preference[1].trim()],
+        );
+        if (!match)
+          return ask(
+            "Try a cuisine from Discover, like 'remember I like South Indian'.",
+          );
+        favorite = match.cuisine;
+      }
+      await db.query(
+        "UPDATE accounts SET favorite_cuisine=$1 WHERE user_id=$2",
+        [favorite, user],
+      );
+      return ask(
+        favorite
+          ? "Saved " +
+              favorite +
+              " for future suggestions. Tap For now to try it."
+          : "Favorite cuisine cleared.",
+      );
+    }
     if (s === "my usual" || s === "order my usual" || s === "suggest for now") {
       const meal = mealAt(new Date());
       const usual = s !== "suggest for now";
       const restaurant = cart.items[0]?.restaurant_id;
-      const previous = usual
-        ? (
-            await db.query<{ dish_id: string; restaurant_id: string }>(
-              `
+      const previous = (
+        await db.query<{ dish_id: string; restaurant_id: string }>(
+          `
         SELECT i.dish_id,d.restaurant_id FROM orders o JOIN order_items i ON o.id=i.order_id
         JOIN dishes d ON d.id=i.dish_id JOIN restaurants r ON d.restaurant_id=r.id JOIN profiles p ON p.id=o.user_id
         WHERE o.user_id=$1 AND o.status<>'CANCELLED' AND p.city=r.city AND r.is_open
         GROUP BY i.dish_id,d.restaurant_id ORDER BY count(*) DESC,max(o.created_at) DESC,i.dish_id LIMIT 10`,
-              [user],
-            )
-          ).rows
-        : [];
+          [user],
+        )
+      ).rows;
+      const {
+        rows: [taste],
+      } = await db.query<{ budget: number; favorite_cuisine: string | null }>(
+        "SELECT p.budget,a.favorite_cuisine FROM profiles p LEFT JOIN accounts a ON a.user_id=p.id WHERE p.id=$1",
+        [user],
+      );
       if (usual && !previous.length)
         return ask(
           "No past orders in this city yet. What would you like to try?",
@@ -289,27 +343,40 @@ async function turn(
           .filter((r) => !restaurant || r.id === restaurant)
           .map((r) => r.id),
       );
+      const favorite = (id: string) =>
+        restaurants.find((r) => r.id === id)?.cuisine ===
+        taste.favorite_cuisine;
+      const familiar = (id: string) =>
+        previous.some((p) => p.restaurant_id === id);
+      const priority = (id: string) =>
+        Number(favorite(id)) * 4 + Number(familiar(id)) * 2;
       const menus = usual
         ? [
             ...new Set(
               previous.map((d) => d.restaurant_id).filter((id) => ids.has(id)),
             ),
           ]
-        : [...ids];
+        : [...ids].sort((a, b) => priority(b) - priority(a));
       let pick: Dish | undefined;
       const candidates = new Map<string, Dish>();
-      for (const id of menus) {
+      for (const id of usual ? menus : menus.slice(0, 6)) {
         const { items } = await call("get_menu", { restaurant_id: id });
         for (const d of items)
           if (cart.total + d.price <= (cart.limits?.max_total ?? Infinity))
             candidates.set(d.id, d);
         if (usual)
           pick = previous.map((d) => candidates.get(d.dish_id)).find(Boolean);
-        else
-          pick = [...candidates.values()].find((d) => meal.match.test(d.name));
-        if (pick && (!usual || pick.id === previous[0]?.dish_id)) break;
+        if (usual && pick?.id === previous[0]?.dish_id) break;
       }
-      if (!pick && !usual) pick = candidates.values().next().value;
+      const within = (d: Dish) => cart.total + d.price <= taste.budget;
+      const score = (d: Dish) =>
+        Number(within(d)) * 20 +
+        priority(d.restaurant_id) +
+        Number(meal.match.test(d.name)) * 3 +
+        d.rating -
+        d.eta / 100;
+      if (!usual)
+        pick = [...candidates.values()].sort((a, b) => score(b) - score(a))[0];
       if (!pick)
         return ask(
           "No eligible match with your current preferences. What else would you like?",
@@ -319,7 +386,18 @@ async function turn(
         "alternative",
         (usual
           ? "From your past orders"
-          : "For " + meal.name + " (India time)") +
+          : "For " +
+            meal.name +
+            " (India time)" +
+            (favorite(pick.restaurant_id)
+              ? " - your saved " + taste.favorite_cuisine + " preference"
+              : "") +
+            (familiar(pick.restaurant_id)
+              ? " - a restaurant you ordered from"
+              : "") +
+            (within(pick)
+              ? " - within your budget"
+              : " - above your usual budget")) +
           ", try " +
           line(pick) +
           ". Say “choose alternative” to add one for review.",

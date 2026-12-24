@@ -2,6 +2,10 @@
 
 [Public application](https://twiggy-genie-weld-eta.vercel.app/) · [Recorded HTTPS results](live-results.json)
 
+## Phase 15 prerequisite
+
+Before releasing Phase 15, apply migration 006 using the hosted migration procedure below. Verify accounts.favorite_cuisine exists in the target schema. The deployed function skips migrations. The recorded live results below predate Phase 15.
+
 ## Release design
 
 1. The existing Neon database has a dedicated schema named `twiggy_live`. The production role needs access to it. Run `CREATE SCHEMA IF NOT EXISTS twiggy_live` once in the intended database and set `TWIGGY_SCHEMA=twiggy_live` and a pooled TLS `DATABASE_URL` in both the migration shell and the Production environment. Never expose either as a public Next.js variable.

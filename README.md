@@ -46,11 +46,11 @@ for configuration. Local mode needs no hosted database or paid model key.
 
 ## Phase 9 · Local feature demo
 
-See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migration 005.  [The Phase 8 audit](AUDIT.md) is a historical snapshot.
+See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migrations through 006.  [The Phase 8 audit](AUDIT.md) is a historical snapshot.
 
-## Phase 9 local results
+## Phase 16 local results
 
-The production build, 40 backend tests, eight Chrome journeys and all eight MCP Inspector calls passed locally. Speech input and output used test doubles.
+The production build, 43 backend tests and all eight MCP Inspector calls passed locally. See [submission audit](PHASE16.md) for browser coverage. Speech input and output used test doubles.
 
 Run `npm run eval` after setup. [Per-intent results](eval-results.json)
 cover all 40 records with local quantized MiniLM ranking and scripted approvals.
@@ -60,8 +60,8 @@ cover all 40 records with local quantized MiniLM ranking and scripted approvals.
 | Task success | 35/40 (87.5%) |
 | Detected constraint violations | 0 |
 | Mean tool calls per case | 6.60 |
-| Mean first reply | 340.18 ms |
-| Mean scenario latency | 372.23 ms |
+| Mean first reply | 307.88 ms |
+| Mean scenario latency | 328.32 ms |
 | External inference cost | $0 |
 
 Five cases had zero open menu items in their requested category. All five
@@ -103,7 +103,7 @@ The tests use isolated in-memory databases and the cached ZIP.
 
 ## Try the API
 
-After seeding, run `npm start` to apply migrations 002–005 and listen on 127.0.0.1
+After seeding, run `npm start` to apply migrations 002–006 and listen on 127.0.0.1
 (port 3001 by default). Stop the server before running seed or verify.
 In a second PowerShell window, create a disposable evaluator and read its profile.
 
@@ -134,6 +134,10 @@ See [architecture and walkthrough](ARCHITECTURE.md).
 
 ## AI usage log
 
+Phases 14 to 16 used Codex to implement Discover, dish comparison, account cuisine memory, recommendation ranking, simulated tracking, illustrated venues, an optional guided tour, accessibility improvements and Playwright coverage. Codex ran the local checks and drafted the release audit. Review these changes before submitting.
+
+
+
 Phase 1 — OpenAI Codex inspected the archive, wrote the schema, importer,
 verification, tests and documentation, ran local checks and adjusted the spice
 constraint after the first import failed.
@@ -158,7 +162,7 @@ the 40-case evaluator. It corrected a dessert fallback and scoring issue.
 
 Phase 7 — Codex built the responsive Next.js interface, order history API,
 browser tests and walkthrough. The three suggestion illustrations were
-generated with OpenAI image generation. Vercel deployment remains paused.
+generated with OpenAI image generation. Deployment was paused during Phase 7.
 
 Phase 8 — Codex audited the supplied brief and menu coverage, added version
 checks and clearer substitute consent, extended the evaluator and tests,
@@ -170,3 +174,22 @@ behavior depends on the device, browser permissions and speech provider.
 
 Phase 10 — Codex configured Vercel and Neon, verified live MCP and intent flows,
 extended the test tools to accept an HTTPS origin and prepared the submission materials.
+
+Phase 12 — Codex added three group checkout regression tests, corrected earlier
+deployment notes and reran live browser, MCP and intent checks. All 43 local
+tests passed. The 40 live outcomes matched Phase 10 after excluding timings.
+
+Local redesign — Codex added a responsive Discover view, two-dish comparison,
+budget visualization and order timeline using the existing commerce APIs.
+See [the frontend guide](FRONTEND.md) for a local demo. The public link above
+still points to the Phase 10 release.
+
+## Phase 15 local workflow
+
+Sign in and say "Remember I like South Indian". Only an exact cuisine from the catalog can be saved. Use "What do you remember?" to inspect this setting and "Forget my preference" to remove it. The latter leaves existing order history intact. No transcript or checkout confirmation is copied to another login.
+
+"For now" uses a deterministic ranking inside Genie. Eligible restaurants matching the saved cuisine and recent or frequent non-cancelled orders are considered first. Up to six menus are retrieved via MCP. A hard cart limit excludes dishes. Staying within the profile budget earns 20 points, preferred cuisine 4, familiar restaurant 2 and meal-time match 3. Add the dish rating and subtract ETA in minutes divided by 100. Review the suggestion before adding it. A profile budget is a soft preference.
+
+Discover labels restaurants using the lowest eligible price, cart total, rating and ETA. The route graphic illustrates the simulated order stage reported by the server. It has no courier location data.
+
+Run npm test, npm run eval, npm run build and npm run test:ui locally with the original dataset in .local/source.zip. To isolate browser tests on another port, set TWIGGY_TEST_PORT and the matching TWIGGY_API_ORIGIN before building and testing.

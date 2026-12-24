@@ -286,7 +286,7 @@ dialog {
   transform: translateY(-4px);
 }
 .dish {
-  background: url(/dishes.png) no-repeat 0 50% / 300% auto;
+  background: url(/dishes.webp) no-repeat 0 50% / 300% auto;
   aspect-ratio: 1.35;
 }
 .dish1 {

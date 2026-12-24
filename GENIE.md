@@ -93,6 +93,7 @@ the evaluator checks dish category. The case still counts as unfulfilled.
 
 The agent recognizes a limited set of English commands with a few Hindi
 aliases. It handles one active preview per session and single-line swaps.
-For hosted use apply migration 004 and package the verified model files and
-ONNX WebAssembly runtime for the server. The current .local directory is
-deliberately excluded from deployment. No Vercel deployment was performed.
+The [production release](DEPLOYMENT.md) runs migrations through 005. The
+Vercel build verifies model assets and packages the ONNX runtime for the
+function. The developer's local database and environment files stay out
+of the deployment. See [Phase 9](PHASE9.md) for supported Hinglish phrases.
