@@ -63,12 +63,20 @@ export const menu = z.object({
 });
 const line = z.object({ dish_id: dish, quantity: num.int(), unit_price: num });
 export const cart = z.object({
+  checks: z.object({
+    diet: flag,
+    allergens: flag,
+    available: flag,
+    spending: flag,
+    time: flag,
+  }),
   limits,
   items: z.array(
     line.extend({
       name: str,
       restaurant_id: restaurant,
       eligible: flag,
+      spice_level: num,
       eta: num,
     }),
   ),

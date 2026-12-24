@@ -8,6 +8,10 @@ export type Profile = {
   lng?: number | null;
 };
 export type Cart = {
+  checks?: Record<
+    "diet" | "allergens" | "available" | "spending" | "time",
+    boolean
+  >;
   items: {
     dish_id: string;
     restaurant_id: string;
@@ -31,7 +35,38 @@ export type Order = {
   created_at: string;
   names?: string[];
 };
+export type MealRequest = {
+  budget: number;
+  people: { diet: string; allergens: string[] }[];
+};
+export type Comparison = {
+  id: string;
+  cap: number;
+  cards: {
+    label: string;
+    restaurant: string;
+    total: number;
+    eta: number;
+    rating: number;
+    items: { diet: string; name: string; price: number }[];
+  }[];
+};
+export type MealAction = {
+  reorder?: string;
+  meal?: MealRequest;
+  selection?: string;
+};
 export type Reply = {
+  explanation?: string[];
+  execution?: {
+    step: number;
+    ms: number;
+    input: string;
+    status: string;
+    output: string;
+  }[];
+  comparison?: Comparison;
+  replacement?: boolean;
   kind: string;
   message: string;
   cart?: Cart;
@@ -109,8 +144,9 @@ export async function chat(
   token: string,
   message: string,
   progress: (trace: string[], text: string) => void,
+  action?: MealAction,
 ): Promise<Reply> {
-  const r = await request("chat", token, { message }, "POST", true);
+  const r = await request("chat", token, { message, ...action }, "POST", true);
   if (!r.body) throw Error("No chat stream");
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "",

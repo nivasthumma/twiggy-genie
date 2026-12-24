@@ -12,6 +12,7 @@ const rows: {
   city: string;
   steps: string[];
   selected: string[];
+  cityCategoryItems?: number;
   openCategoryItems?: number;
   fallback?: string;
   total?: number;
@@ -40,6 +41,14 @@ try {
         .filter((r) => r.city === profile.city && r.is_open)
         .map((r) => r.id),
     );
+    const cityRestaurants = new Set(
+      data.restaurants.filter((r) => r.city === profile.city).map((r) => r.id),
+    );
+    const cityCategoryItems = family
+      ? data.dishes.filter(
+          (d) => cityRestaurants.has(d.restaurant_id) && family.test(d.name),
+        ).length
+      : undefined;
     const openCategoryItems = family
       ? data.dishes.filter(
           (d) => open.has(d.restaurant_id) && family.test(d.name),
@@ -250,6 +259,7 @@ try {
       city: profile.city,
       steps,
       selected,
+      cityCategoryItems,
       openCategoryItems,
       fallback,
       total,

@@ -46,11 +46,15 @@ for configuration. Local mode needs no hosted database or paid model key.
 
 ## Phase 9 · Local feature demo
 
-See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migrations through 006.  [The Phase 8 audit](AUDIT.md) is a historical snapshot.
+See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migrations through 007.  [The Phase 8 audit](AUDIT.md) is a historical snapshot.
 
-## Phase 16 local results
+## Phase 23 local results
 
-The production build, 43 backend tests and all eight MCP Inspector calls passed locally. See [submission audit](PHASE16.md) for browser coverage. Speech input and output used test doubles.
+[AccioJob criteria and security review](PHASE23.md) covers the five catalog gaps and pre-deployment checks. Codex helped refine responsive controls, the spending query, trace rendering, security headers and regression tests.
+
+[Demo and implementation guide](PHASE22.md) covers explainable ranking, server safety checks, MCP inspection, interactive tracking and spending insights.
+
+The production build, 63 backend tests, 22 browser journeys and all eight MCP Inspector calls passed locally. See the [meal planner walkthrough](PHASE20.md) and [conversation demo](PHASE19.md) for the workflows and limitations. Speech input and output used test doubles.
 
 Run `npm run eval` after setup. [Per-intent results](eval-results.json)
 cover all 40 records with local quantized MiniLM ranking and scripted approvals.
@@ -60,8 +64,8 @@ cover all 40 records with local quantized MiniLM ranking and scripted approvals.
 | Task success | 35/40 (87.5%) |
 | Detected constraint violations | 0 |
 | Mean tool calls per case | 6.60 |
-| Mean first reply | 307.88 ms |
-| Mean scenario latency | 328.32 ms |
+| Mean first reply | 194.80 ms |
+| Mean scenario latency | 211.80 ms |
 | External inference cost | $0 |
 
 Five cases had zero open menu items in their requested category. All five
@@ -103,7 +107,7 @@ The tests use isolated in-memory databases and the cached ZIP.
 
 ## Try the API
 
-After seeding, run `npm start` to apply migrations 002–006 and listen on 127.0.0.1
+After seeding, run `npm start` to apply migrations 002–007 and listen on 127.0.0.1
 (port 3001 by default). Stop the server before running seed or verify.
 In a second PowerShell window, create a disposable evaluator and read its profile.
 
@@ -132,7 +136,18 @@ Supply lat and lng together. Use synthetic data locally.
 
 See [architecture and walkthrough](ARCHITECTURE.md).
 
+## Phase 21 local dashboard
+
+Open **For you** to see ranked picks, seven-day order trends and favorites. Use the heart in Discover or on a dashboard card to save a dish. Reorder reconstructs the previous quantities using current menu prices and opens a confirmation preview. Start with an empty cart. See the [dashboard demo](PHASE21.md) for details. The hosted release still runs Phase 17. Migration 007 is required before deploying this revision.
+
 ## AI usage log
+
+Phase 21 used Codex for the dashboard, recommendation scores, favorites, reordering, responsive navigation and local verification. Image generation produced two original food contact sheets. Dish images are illustrative and do not describe actual ingredients.
+
+
+Phase 20 used Codex for group meal optimization, the per-diner form, comparison cards, session checks and local regression testing. Production remains on Phase 17.
+
+Phase 19 used Codex to implement cart references, comparative suggestions and review controls, write regression tests and run local checks. The public release remains Phase 17.
 
 Phases 14 to 16 used Codex to implement Discover, dish comparison, account cuisine memory, recommendation ranking, simulated tracking, illustrated venues, an optional guided tour, accessibility improvements and Playwright coverage. Codex ran the local checks and drafted the release audit. Review these changes before submitting.
 

@@ -298,7 +298,9 @@ test("signed-in memory survives a fresh login and can be forgotten", async ({
     const input = page.getByLabel("Message Genie");
     await input.fill(text);
     // The account label changes before the authenticated profile finishes loading.
-    await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
+    await expect(
+      page.getByRole("button", { name: "Send message" }),
+    ).toBeEnabled();
     await input.press("Enter");
     await expect(page.locator(".response").last()).toContainText(answer);
     await expect(page.getByText("For now", { exact: true })).toBeEnabled();
@@ -359,4 +361,218 @@ test("restaurant artwork loads locally on a phone", async ({ page }) => {
     .toBeGreaterThan(0);
   await expect(art).toHaveAttribute("alt", "");
   await page.screenshot({ path: "test-results/stores.png" });
+});
+
+test("replacement reasoning and consent before checkout", async ({ page }) => {
+  const send = async (message: string) => {
+    const input = page.getByLabel("Message Genie");
+    await input.fill(message);
+    await page.getByRole("button", { name: "Send message" }).click();
+  };
+  await send("Order Mysore Masala Dosa");
+  await expect(
+    page.getByRole("button", { name: /^Confirm order/ }),
+  ).toBeVisible();
+  const old = await page.locator(".count").innerText();
+  await send("Make it less spicy");
+  await expect(page.getByText("Review replacement")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^Confirm order/ }),
+  ).toHaveCount(0);
+  await expect(page.locator(".count")).toHaveText(old);
+  await page.getByRole("button", { name: "Why this one?" }).click();
+  await expect(page.locator(".response").last()).toContainText(
+    "Projected total",
+  );
+  await expect(page.getByText("Review replacement")).toBeVisible();
+  await page.screenshot({ path: "test-results/phase19.png" });
+  await page.getByText("Review replacement").click();
+  await expect(
+    page.getByRole("button", { name: /^Confirm order/ }),
+  ).toBeVisible();
+  await expect(page.locator(".track")).toHaveCount(0);
+  await send("Keep everything under 500");
+  await expect(page.locator(".response").last()).toContainText("499 INR");
+  await expect(
+    page.getByRole("button", { name: /^Confirm order/ }),
+  ).toHaveCount(0);
+});
+
+test("compare meal plans and review the selected per-diner breakdown", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Plan meal" }).click();
+  await page.getByLabel("Diners").selectOption("3");
+  await page.getByLabel("Total budget (INR)").fill("1200");
+  await page.getByLabel("Diet for diner 2").selectOption("jain");
+  await page.locator(".mealForm summary").first().click();
+  await page
+    .locator(".mealForm")
+    .getByLabel("peanut", { exact: true })
+    .first()
+    .check();
+  await page.getByText("Compare meals", { exact: true }).click();
+  const cards = page.locator(".mealGrid button");
+  await expect(cards.nth(1)).toBeVisible({ timeout: 35000 });
+  await expect(page.locator(".count")).toHaveText("0");
+  await cards.nth(1).click();
+  await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".portion")).toHaveCount(3);
+  await expect(page.locator(".portion").nth(1)).toContainText("Jain");
+  const price = await cards.nth(1).locator("b").innerText();
+  await page.screenshot({ path: "test-results/meal-plans.png" });
+  await page.getByRole("button", { name: "Review meal 2" }).click();
+  await expect(page.locator(".count")).toHaveText("3");
+  await expect(
+    page.getByRole("button", { name: /^Confirm order/ }),
+  ).toContainText(price);
+  await expect(page.locator(".track")).toHaveCount(0);
+});
+test("mobile meal planner and unfunded group leave cart empty", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.getByRole("button", { name: "Plan meal" }).click();
+  await page.getByLabel("Diners").selectOption("4");
+  await page.getByLabel("Total budget (INR)").fill("10");
+  await page.getByText("Compare meals", { exact: true }).click();
+  await expect(page.locator(".response").last()).toContainText(
+    "No single open restaurant",
+  );
+  await expect(page.locator(".mobileBag small")).toHaveText("0");
+  await page.locator("textarea").fill("Plan a meal for 4 under 1000");
+  await page.getByLabel("Send message").click();
+  await expect(page.locator(".mealDetail")).toBeVisible({ timeout: 35000 });
+  await expect(page.locator(".mealGrid button").first()).toBeInViewport();
+  await page.screenshot({ path: "test-results/meal-phone.png" });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+});
+
+test("personal dashboard, saved menu dishes and reorder with review", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Discover", exact: true }).click();
+  await page.getByLabel("Search menu").fill("masala dosa");
+  await page.locator(".venue").first().click();
+  await expect(page.locator(".venueHero")).toBeVisible();
+  const first = page.locator(".menuTile").first();
+  await expect(first).toContainText(/dosa/i);
+  await expect(first.locator(".foodPhoto")).toHaveCSS(
+    "background-image",
+    /menu-0/,
+  );
+  const name = await first.locator(".name b").innerText();
+  await first.locator(".love").click();
+  await expect(first.locator(".love")).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: "test-results/venue21.png" });
+  await page.reload();
+  await expect(page.getByText("For now", { exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "For you" }).click();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(page.locator(".dishTile h3")).toHaveText(name);
+  await page.locator(".dishTile .primary").click();
+  await page.getByText(/Review cart in chat/).click();
+  await page.getByRole("button", { name: /^Confirm order/ }).click();
+  await expect(page.locator(".track")).toBeVisible();
+  await page.getByRole("button", { name: "For you" }).click();
+  await page.getByText("Trending", { exact: true }).click();
+  await expect(
+    page.locator(".dishTile").filter({ hasText: name }).first(),
+  ).toBeVisible();
+  await page.getByText("Your picks", { exact: true }).click();
+  await expect(page.locator(".dishTile").first()).toBeVisible();
+  await page.screenshot({ path: "test-results/for-you.png" });
+  await page.getByRole("button", { name: "Reorder", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /^Confirm order/ }),
+  ).toBeVisible();
+  await expect(page.locator(".item b")).toHaveText(name);
+  await page.getByText("Not now", { exact: true }).click();
+  await page.getByRole("button", { name: "My orders" }).click();
+  await expect(page.locator(".history .row")).toHaveCount(1);
+});
+test("mobile bottom navigation and favorites", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.getByRole("button", { name: "For you" }).click();
+  const nav = page.getByRole("navigation");
+  expect((await nav.boundingBox())!.y).toBeGreaterThan(640);
+  await page.locator(".dishTile .love").first().click();
+  await expect(page.locator(".love[aria-pressed=true]").first()).toBeVisible();
+  await page.screenshot({ path: "test-results/dashboard-mobile.png" });
+  await page.getByText("Favorites", { exact: true }).click();
+  await expect(page.locator(".dishTile")).toHaveCount(1);
+  await page.locator(".love").click();
+  await expect(page.getByText("No matching favorites yet")).toBeVisible();
+  await page.getByRole("button", { name: "Genie chat", exact: true }).click();
+  await expect(page.locator(".send")).toBeInViewport({ ratio: 1 });
+});
+
+test("Explain, inspect, verify, track and compare spending", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.getByRole("button", { name: /Masala dosa/ }).click();
+  await expect(page.locator(".choices")).toBeVisible();
+  await page.getByText("Why this match?", { exact: false }).click();
+  await expect(page.locator(".thread")).toContainText("ranked options");
+  await page.locator("summary").click();
+  await expect(page.locator(".execution").first()).toContainText("ms");
+  await expect(page.locator(".execution").last()).toContainText("Cart INR");
+  await page.getByRole("button", { name: /Safety checks/ }).click();
+  await expect(page.getByText("Listed allergens")).toBeVisible();
+  await page.screenshot({ path: "test-results/inspector22.png" });
+  await page.getByRole("button", { name: /^Confirm order/ }).click();
+  await expect(page.locator(".now")).toHaveText("Order placed");
+  await page.locator(".timeline button").nth(2).click();
+  await expect(page.locator(".track")).toContainText("Upcoming");
+  await expect(page.locator(".now")).toHaveText("Order placed");
+  await button("For you").click();
+  await page.getByRole("button", { name: /Genie spending/ }).click();
+  await button("7 days").click();
+  await expect(page.locator(".spending")).toContainText("Average order");
+  await expect(page.locator(".meter")).toHaveCount(1);
+  await page.screenshot({ path: "test-results/spending22.png" });
+});
+
+test("compact phone inspector, safety controls and spending report", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.getByRole("button", { name: /Masala dosa/ }).click();
+  await expect(page.locator(".choices")).toBeVisible();
+  await page.getByRole("button", { name: "Why this match?" }).click();
+  await page.locator("summary").click();
+  await expect(page.locator(".execution").last()).toContainText("Cart INR");
+  await page.locator(".mobileBag").click();
+  const checks = page
+    .locator("dialog")
+    .getByRole("button", { name: /Safety checks/ });
+  await checks.click();
+  expect((await checks.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator("dialog .gate")).toHaveCount(5);
+  await page.screenshot({ path: "test-results/safety23.png" });
+  await page.getByLabel("Close", { exact: true }).click();
+  await page.getByRole("button", { name: /^Confirm order/ }).click();
+  await expect(page.locator(".thread")).toContainText(
+    /order placed|placed your order/i,
+  );
+  await page.getByRole("button", { name: "For you" }).click();
+  await page.getByRole("button", { name: "Genie spending insights" }).click();
+  await page.getByRole("button", { name: "7 days" }).click();
+  await expect(page.locator(".spendStats strong").nth(1)).toHaveText("1");
+  await page.locator(".spendStats").scrollIntoViewIfNeeded();
+  expect(
+    await page
+      .locator(".spending")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({ path: "test-results/phone23.png" });
 });

@@ -1,5 +1,7 @@
 "use client";
-import { Compass } from "lucide-react";
+import { Dashboard } from "./dashboard";
+import { MealForm, MealCards } from "./meals";
+import { Compass, Utensils } from "lucide-react";
 import { Discover, Orb } from "./discover";
 
 import { Voice, Group, streamOrders } from "./extras";
@@ -36,6 +38,7 @@ import {
   labels,
   active,
   type Reply,
+  type MealAction,
   type Order,
   type Cart,
   type Profile,
@@ -66,8 +69,20 @@ const tools: Record<string, string> = {
   track_order: "Track order",
   cancel_order: "Cancel order",
 };
+function Reason({ facts }: { facts: string[] }) {
+  const [open, toggle] = useState(false);
+  return (
+    <div className="audit">
+      <button aria-expanded={open} onClick={() => toggle(!open)}>
+        Why this match? <span aria-hidden="true">{open ? "-" : "+"}</span>
+      </button>
+      {open && facts.map((f) => <div key={f}>{f}</div>)}
+    </div>
+  );
+}
 function Trace({ turn: t }: { turn: Turn }) {
   if (!t.trace.length) return null;
+  const executions = new Map(t.reply?.execution?.map((e) => [e.step, e]));
   return (
     <details className="trace" open={!t.reply}>
       <summary>
@@ -76,13 +91,27 @@ function Trace({ turn: t }: { turn: Turn }) {
         <ChevronDown />
       </summary>
       <ol>
-        {t.trace.map((name, i) => (
-          <li key={i}>
-            <span>{i + 1}</span>
-            {tools[name] || name} <code>{name}</code>
-          </li>
-        ))}
+        {t.trace.map((name, i) => {
+          const e = executions.get(i + 1);
+          return (
+            <li key={i}>
+              <span>{i + 1}</span>
+              {tools[name] || name} <code>{name}</code>
+              {e && (
+                <div className="execution" data-result={e.status} key={i}>
+                  <b>
+                    {e.status} / {e.ms} ms
+                  </b>
+                  <div>Input &middot; {e.input}</div>Output &middot; {e.output}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ol>
+      {t.reply?.kind === "rejected" && (
+        <small>Action rejected. Earlier steps may have been rolled back.</small>
+      )}
     </details>
   );
 }
@@ -255,6 +284,24 @@ export default function Page() {
     [link, setLink] = useState(""),
     [spoken, setSpoken] = useState(false),
     [trackingError, setTrackingError] = useState("");
+  const [savedIds, saveIds] = useState<string[]>([]);
+  const saves = {
+    ids: savedIds,
+    toggle: (id: string) =>
+      void run(async () => {
+        const saved = savedIds.includes(id);
+        await api(
+          "favorites/" + id,
+          token.current,
+          undefined,
+          saved ? "DELETE" : "PUT",
+        );
+        saveIds(saved ? savedIds.filter((d) => d !== id) : [id, ...savedIds]);
+      }),
+  };
+  function reorder(id: string) {
+    send("Reorder for review", { reorder: id });
+  }
   const latest = orders.find(active) ?? orders[0];
   const quantity = cart.items.reduce((n, i) => n + i.quantity, 0);
   const open = (name: string) => {
@@ -274,6 +321,7 @@ export default function Page() {
     setAccount(false);
     setCart(empty);
     setTurns([]);
+    saveIds([]);
     setOrders([]);
     setAction(false);
     setProfile(initial);
@@ -394,9 +442,16 @@ export default function Page() {
 
   useEffect(() => {
     const el = thread.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    const latest =
+      turns.at(-1)?.reply?.comparison &&
+      el.querySelector("article:last-child .mealCompare");
+    if (latest)
+      el.scrollTop +=
+        latest.getBoundingClientRect().top - el.getBoundingClientRect().top - 6;
+    else el.scrollTop = el.scrollHeight;
   }, [turns, page, busy, activeIds]);
-  function send(raw: string) {
+  function send(raw: string, action?: MealAction) {
     const message = raw.trim();
     if (!message || locked.current) return;
     setDraft("");
@@ -408,8 +463,11 @@ export default function Page() {
     void run(async () => {
       try {
         const t = await guest();
-        const result = await chat(t, message, (trace, text) =>
-          setTurns([...turns, { ...turn, trace, text }]),
+        const result = await chat(
+          t,
+          message,
+          (trace, text) => setTurns([...turns, { ...turn, trace, text }]),
+          action,
         );
         setTurns([
           ...turns,
@@ -518,13 +576,17 @@ export default function Page() {
       await refresh(t);
     });
   }
-  function discover() {
+  function browse(destination: string) {
     if (locked.current) return;
     setPanel("");
     void run(async () => {
-      await guest();
-      setPage("discover");
+      const t = await guest();
+      saveIds(await api<string[]>("favorites", t));
+      setPage(destination);
     });
+  }
+  function discover() {
+    browse("discover");
   }
   async function addDish(id: string) {
     await run(async () => {
@@ -581,18 +643,22 @@ export default function Page() {
               [
                 ["chat", "Genie chat", MessagesSquare],
                 ["discover", "Discover", Compass],
+                ["personal", "For you", Sparkles],
                 ["orders", "My orders", ReceiptText],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
                 key={String(id)}
+                disabled={busy && (id === "personal" || id === "discover")}
                 aria-current={page === id ? "page" : undefined}
                 onClick={() =>
                   id === "discover"
                     ? discover()
-                    : id === "chat"
-                      ? setPage("chat")
-                      : goOrders()
+                    : id === "personal"
+                      ? browse("personal")
+                      : id === "chat"
+                        ? setPage("chat")
+                        : goOrders()
                 }
               >
                 <Icon />
@@ -658,6 +724,14 @@ export default function Page() {
                   >
                     <History />
                     My usual
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => open("meal")}
+                  >
+                    <Utensils />
+                    Plan meal
                   </button>
                   <button
                     type="button"
@@ -728,6 +802,9 @@ export default function Page() {
                                 </span>
                               )}
                             </div>
+                            {t.reply?.explanation && (
+                              <Reason facts={t.reply.explanation} />
+                            )}
                             {enabled &&
                               r &&
                               ["preview", "reconfirm"].includes(r.kind) &&
@@ -750,13 +827,46 @@ export default function Page() {
                                   </button>
                                 </div>
                               )}
+                            {r?.comparison && (
+                              <MealCards
+                                data={r.comparison}
+                                enabled={enabled}
+                                review={(index) =>
+                                  send("Review meal " + (index + 1), {
+                                    selection: r.comparison!.id,
+                                  })
+                                }
+                              />
+                            )}
                             {enabled && r?.kind === "alternative" && (
-                              <button
-                                className="secondary"
-                                onClick={() => send("Choose alternative")}
-                              >
-                                Add suggestion
-                              </button>
+                              <div className="choices refinements">
+                                <button
+                                  className="secondary"
+                                  onClick={() => send("Choose alternative")}
+                                >
+                                  {r.replacement
+                                    ? "Review replacement"
+                                    : "Add suggestion"}
+                                </button>
+                                <button
+                                  className="secondary"
+                                  onClick={() => send("Show another option")}
+                                >
+                                  Another option
+                                </button>
+                                <button
+                                  className="secondary"
+                                  onClick={() => send("Something cheaper")}
+                                >
+                                  Cheaper option
+                                </button>
+                                <button
+                                  className="secondary"
+                                  onClick={() => send("Why this one?")}
+                                >
+                                  Why this one?
+                                </button>
+                              </div>
                             )}
                             {r?.order && (
                               <button
@@ -843,8 +953,23 @@ export default function Page() {
                 </div>
               </div>
             </>
+          ) : page === "personal" ? (
+            <Dashboard
+              key={JSON.stringify(profile)}
+              profile={profile}
+              orders={orders}
+              token={token.current}
+              cart={cart}
+              saves={saves}
+              busy={busy}
+              add={addDish}
+              reorder={reorder}
+              discover={discover}
+              review={() => send("Review order")}
+            />
           ) : page === "discover" ? (
             <Discover
+              saves={saves}
               key={JSON.stringify(profile)}
               token={token.current}
               cart={cart}
@@ -865,7 +990,18 @@ export default function Page() {
               </button>
               <h1>{selected ? "Order details" : "My orders"}</h1>
               {selected ? (
-                <Tracking order={selected} cancel={cancel} busy={busy} />
+                <>
+                  <Tracking order={selected} cancel={cancel} busy={busy} />
+                  {selected.status !== "CANCELLED" && (
+                    <button
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => reorder(selected.id)}
+                    >
+                      Reorder at current prices
+                    </button>
+                  )}
+                </>
               ) : orders.length ? (
                 orders.map((o) => (
                   <button
@@ -909,6 +1045,7 @@ export default function Page() {
           title={
             (
               {
+                meal: "Plan a meal",
                 group: "Group order",
                 settings: "Your preferences",
                 account: account ? "Your account" : "Welcome to Twiggy",
@@ -926,6 +1063,14 @@ export default function Page() {
               {basket}
               {prefs}
             </>
+          )}
+          {panel === "meal" && (
+            <MealForm
+              profile={profile}
+              occupied={!!quantity}
+              busy={busy}
+              submit={(meal) => send("Plan a group meal", { meal })}
+            />
           )}
           {panel === "group" && (
             <>

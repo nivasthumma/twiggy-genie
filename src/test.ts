@@ -23,6 +23,9 @@ test('authentication HTTP integration',async t => {
       headers:{'content-type':'application/json',authorization:'Bearer '+(token ?? '')},
       body:JSON.stringify(body)
     })
+    assert.equal(r.headers.get('cache-control'),'no-store')
+    assert.equal(r.headers.get('x-content-type-options'),'nosniff')
+    assert.equal(r.headers.get('referrer-policy'),'no-referrer')
     assert.equal(r.status,status,path)
     if (status===200) return r.json()
   }

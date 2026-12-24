@@ -76,6 +76,37 @@ test("group ordering and private memory over authenticated HTTP", async (t) => {
   const initial = await say("mujhe do masala dosa order kar do");
   assert.equal(initial.kind, "preview", JSON.stringify(initial));
   assert.equal(initial.cart.items[0].quantity, 2);
+  assert(
+    initial.explanation.some((fact: string) => fact.includes("ranked options")),
+  );
+  const audit = JSON.stringify(initial.execution);
+  for (const secret of [
+    host,
+    initial.cart.confirmation_id,
+    "mujhe",
+    "allergens",
+  ])
+    assert(!audit.includes(secret));
+  await t.test(
+    "cart reports a new allergen conflict and blocks approval",
+    async () => {
+      const owner = (await request("eval/token", "", profile)).token;
+      await request("cart/items", owner, { dish_id: "D0003", quantity: 1 });
+      await request(
+        "profile",
+        owner,
+        { ...profile, allergens: ["gluten"] },
+        200,
+        "PUT",
+      );
+      const changed = await request("cart", owner);
+      assert.equal(changed.checks.allergens, false);
+      assert.equal(changed.checks.diet, true);
+      const blocked = await say("review order", owner);
+      assert.equal(blocked.kind, "rejected");
+      assert(blocked.execution.some((e: any) => e.status === "Blocked"));
+    },
+  );
   assert.equal((await say("isko ek kar do")).cart.items[0].quantity, 1);
   const { key } = await request("group", host, {});
   await request("group/menu", "", { key }, 401);
@@ -84,6 +115,101 @@ test("group ordering and private memory over authenticated HTTP", async (t) => {
   assert(menu.items.length);
   assert(!("address" in menu));
   const dish_id = initial.cart.items[0].dish_id;
+
+  await t.test(
+    "favorites are private, idempotent and hidden when restrictions change",
+    async () => {
+      const owner = (await request("eval/token", "", profile)).token;
+      await request("favorites/D0002", owner, {}, 409, "PUT");
+      await request("favorites/D0003", owner, {}, 204, "PUT");
+      await request("favorites/D0003", owner, {}, 204, "PUT");
+      assert.deepEqual(await request("favorites", owner), ["D0003"]);
+      assert.deepEqual(await request("favorites", guest), []);
+      assert.equal((await request("dashboard", owner)).saved[0].id, "D0003");
+      await request(
+        "profile",
+        owner,
+        { ...profile, allergens: ["gluten"] },
+        200,
+        "PUT",
+      );
+      assert.equal((await request("dashboard", owner)).saved.length, 0);
+      await request("favorites/D0003", owner, undefined, 204, "DELETE");
+      assert.deepEqual(await request("favorites", owner), []);
+    },
+  );
+  await t.test(
+    "trending respects cancellations and reorder isolates users and previews current prices",
+    async () => {
+      const owner = (await request("eval/token", "", profile)).token;
+      await request("cart/items", owner, { dish_id: "D0003", quantity: 2 });
+      await say("review order", owner);
+      const placed = await say("yes", owner);
+      const reorder = placed.order.id;
+      const repeat = (key: string) =>
+        request("chat", key, { message: "Reorder for review", reorder });
+      assert.equal((await repeat(guest)).kind, "clarify");
+      assert.equal(
+        (await request("dashboard", owner)).trending.find(
+          (d: any) => d.id === "D0003",
+        ).recent,
+        1,
+      );
+      await request(
+        "profile",
+        owner,
+        { ...profile, allergens: ["gluten"] },
+        200,
+        "PUT",
+      );
+      assert.equal((await repeat(owner)).kind, "clarify");
+      assert.equal((await request("cart", owner)).total, 0);
+      await request("profile", owner, profile, 200, "PUT");
+      await db.query("UPDATE dishes SET price=price+1 WHERE id='D0003'");
+      try {
+        await db.query(
+          "UPDATE orders SET created_at=now()-interval '8 days' WHERE id=$1",
+          [reorder],
+        );
+        const past = await request("spending?days=7", owner);
+        assert.equal(past.previous, placed.order.total);
+        assert.equal(past.count, 0);
+        assert.equal((await request("spending?days=30", owner)).count, 1);
+        await db.query("UPDATE orders SET created_at=now() WHERE id=$1", [
+          reorder,
+        ]);
+        const spend = await request("spending?days=7", owner);
+        assert.equal(spend.total, placed.order.total);
+        assert.equal(spend.categories[0].amount, spend.total);
+        assert.equal((await request("spending", guest)).total, 0);
+        const check = await repeat(owner);
+        assert.deepEqual(
+          check.execution.map((e: any) => e.name),
+          check.trace,
+        );
+        assert(
+          check.execution.every(
+            (e: any) => e.ms >= 0 && !JSON.stringify(e).includes(reorder),
+          ),
+        );
+        assert(Object.values(check.cart.checks).every(Boolean));
+        assert.equal(check.kind, "preview", JSON.stringify(check));
+        assert.equal(check.cart.total, placed.order.total + 2);
+        assert.equal(check.cart.items[0].quantity, 2);
+        assert.equal((await repeat(owner)).kind, "clarify");
+        assert.equal((await request("orders", owner)).length, 1);
+      } finally {
+        await db.query("UPDATE dishes SET price=price-1 WHERE id='D0003'");
+      }
+      await request("orders/" + reorder + "/cancel", owner, {});
+      assert.equal((await request("spending", owner)).total, 0);
+      assert(
+        !(await request("dashboard", owner)).trending.some(
+          (d: any) => d.id === "D0003",
+        ),
+      );
+    },
+  );
   await t.test("group edits respect the host's explicit cap", async () => {
     const owner = (await request("eval/token", "", profile)).token;
     const cap = initial.cart.items[0].unit_price;

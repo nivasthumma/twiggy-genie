@@ -98,7 +98,7 @@ type Food = {
   jain_friendly: boolean;
   allergens: string[];
 };
-export function compatible(
+export function foodChecks(
   p: { diet: string; allergens: string[]; limits: Limits },
   d: Food,
 ) {
@@ -110,17 +110,15 @@ export function compatible(
     if (key) tags.add(key);
   }
   const avoid = allergens([...p.allergens, ...(p.limits.allergens ?? [])]);
-  if (
-    avoid.has("unknown") ||
-    tags.has("unknown") ||
-    [...avoid].some((a) => tags.has(a))
-  )
-    return false;
+  const allergenSafe =
+    !avoid.has("unknown") &&
+    !tags.has("unknown") &&
+    ![...avoid].some((a) => tags.has(a));
   const meat =
     /\b(chicken|mutton|meat|beef|pork|fish|prawn|shrimp|crab|lamb|rogan josh)\b/.test(
       name,
     ) || tags.has("shellfish");
-  return [p.diet, p.limits.diet].every((diet) => {
+  const dietSafe = [p.diet, p.limits.diet].every((diet) => {
     if (!diet || diet === "nonveg") return true;
     if (meat || !["veg", "egg"].includes(d.veg_type)) return false;
     if (diet === "eggetarian") return true;
@@ -134,6 +132,11 @@ export function compatible(
         ))
     );
   });
+  return { allergenSafe, dietSafe };
+}
+export function compatible(p: Parameters<typeof foodChecks>[0], d: Food) {
+  const checks = foodChecks(p, d);
+  return checks.allergenSafe && checks.dietSafe;
 }
 
 // Deterministic preflight for the conversational agent. Never accepts catalogue

@@ -1,5 +1,6 @@
 import {
   compatible,
+  foodChecks,
   validLabel,
   limits,
   tighten,
@@ -104,24 +105,39 @@ async function cart(tx: Query, p: Customer) {
       " JOIN cart_items i ON i.dish_id=d.id WHERE i.user_id=$1 ORDER BY d.id FOR SHARE OF d,r",
     [p.id],
   );
-  const items = rows.map((d) => ({
-    dish_id: d.id,
-    name: validLabel(d.name) ? d.name : "Unavailable item",
-    restaurant_id: d.restaurant_id,
-    quantity: d.quantity,
-    unit_price: d.price,
-    eligible:
+  const items = rows.map((d) => {
+    const food = foodChecks(p, d);
+    const available =
       validLabel(d.name) &&
       validLabel(d.restaurant) &&
       validLabel(d.cuisine) &&
       d.is_open &&
-      d.city === p.city &&
-      compatible(p, d),
-    eta: eta(p, d),
-  }));
+      d.city === p.city;
+    return {
+      dish_id: d.id,
+      name: validLabel(d.name) ? d.name : "Unavailable item",
+      restaurant_id: d.restaurant_id,
+      quantity: d.quantity,
+      unit_price: d.price,
+      spice_level: d.spice_level,
+      eligible: available && food.dietSafe && food.allergenSafe,
+      ...food,
+      available,
+      eta: eta(p, d),
+    };
+  });
   const total = items.reduce((n, i) => n + i.unit_price * i.quantity, 0);
   return {
     items,
+    checks: {
+      diet: items.every((i) => i.dietSafe),
+      allergens: items.every((i) => i.allergenSafe),
+      available:
+        items.every((i) => i.available) &&
+        new Set(items.map((i) => i.restaurant_id)).size === 1,
+      spending: total <= (p.limits.max_total ?? Infinity),
+      time: items.every((i) => i.eta <= (p.limits.max_eta ?? Infinity)),
+    },
     limits: p.limits,
     total,
     version: p.version,
@@ -132,10 +148,9 @@ async function cart(tx: Query, p: Customer) {
   };
 }
 function validate(c: Awaited<ReturnType<typeof cart>>) {
-  if (c.total > (c.limits.max_total ?? Infinity))
+  if (!c.checks.spending)
     throw new CommerceError("Explicit cart limit exceeded");
-  if (c.eta > (c.limits.max_eta ?? Infinity))
-    throw new CommerceError("Delivery deadline exceeded");
+  if (!c.checks.time) throw new CommerceError("Delivery deadline exceeded");
   if (!c.items.length) throw new CommerceError("Empty cart");
   if (c.items.some((i) => !i.eligible))
     throw new CommerceError("Closed, unavailable or incompatible item");
@@ -432,6 +447,164 @@ export function service(db: Store, userId: string) {
 
 export function commerce(db: Store) {
   const api = Router();
+  api.get("/favorites", async (_, res) => {
+    const saved = await db.query<{ dish_id: string }>(
+      "SELECT dish_id FROM favorites WHERE user_id=$1 ORDER BY saved_at DESC",
+      [res.locals.userId],
+    );
+    res.json(saved.rows.map((d) => d.dish_id));
+  });
+  api.put("/favorites/:dish", async (req, res) => {
+    const id = dishId.parse(req.params.dish),
+      user = res.locals.userId;
+    await db.transaction(async (tx) => {
+      const p = await customer(tx, user);
+      const {
+        rows: [d],
+      } = await tx.query<Dish>(
+        selectDish + joinDish + " WHERE d.id=$1 AND r.city=$2",
+        [id, p.city],
+      );
+      if (!d || !validLabel(d.name) || !d.is_open || !compatible(p, d))
+        throw new CommerceError("Dish unavailable");
+      await tx.query(
+        "INSERT INTO favorites(user_id,dish_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
+        [user, id],
+      );
+    });
+    res.status(204).end();
+  });
+  api.delete("/favorites/:dish", async (req, res) => {
+    await db.query("DELETE FROM favorites WHERE user_id=$1 AND dish_id=$2", [
+      res.locals.userId,
+      dishId.parse(req.params.dish),
+    ]);
+    res.status(204).end();
+  });
+  api.get("/spending", async (req, res) => {
+    const days = z.enum(["7", "30"]).parse(req.query.days ?? "30");
+    // Aggregate orders before joining items so each checkout contributes once.
+    const { rows } = await db.query<{
+      period: string;
+      amount: number;
+      count: number;
+      cuisine: string | null;
+    }>(
+      `WITH recent AS (
+        SELECT id,total,CASE WHEN created_at>=now()-$2::int*interval '1 day' THEN 'current' ELSE 'previous' END AS period
+        FROM orders WHERE user_id=$1 AND status<>'CANCELLED'
+        AND created_at>=now()-$2::int*interval '2 days'
+      )
+      SELECT period,sum(total)::float8 AS amount,count(*)::int AS count,NULL::text AS cuisine FROM recent GROUP BY period
+      UNION ALL
+      SELECT 'category',sum(i.quantity::bigint*i.unit_price)::float8,0,r.cuisine
+      FROM recent o JOIN order_items i ON i.order_id=o.id JOIN dishes d ON d.id=i.dish_id
+      JOIN restaurants r ON r.id=d.restaurant_id WHERE o.period='current' GROUP BY r.cuisine`,
+      [res.locals.userId, Number(days)],
+    );
+    const current = rows.find((r) => r.period === "current"),
+      prior = rows.find((r) => r.period === "previous");
+    const categories = new Map<string, number>();
+    for (const row of rows)
+      if (row.period === "category") {
+        const name =
+          row.cuisine && validLabel(row.cuisine) ? row.cuisine : "Other";
+        categories.set(name, (categories.get(name) ?? 0) + row.amount);
+      }
+    res.json({
+      total: current?.amount ?? 0,
+      count: current?.count ?? 0,
+      previous: prior?.amount ?? 0,
+      previousCount: prior?.count ?? 0,
+      categories: [...categories]
+        .map(([name, amount]) => ({ name, amount }))
+        .sort((a, b) => b.amount - a.amount),
+    });
+  });
+  api.get("/dashboard", async (_, res) => {
+    const user = res.locals.userId;
+    res.json(
+      await db.transaction(async (tx) => {
+        const p = await customer(tx, user);
+        const basket = await cart(tx, p);
+        const {
+          rows: [memory],
+        } = await tx.query<{ favorite_cuisine: string }>(
+          "SELECT favorite_cuisine FROM accounts WHERE user_id=$1",
+          [user],
+        );
+        const { rows } = await tx.query<
+          Dish & { saved_at: Date | null; recent: number; mine: number }
+        >(
+          selectDish +
+            ", f.saved_at, coalesce(stats.recent,0)::int recent, coalesce(stats.mine,0)::int mine" +
+            joinDish +
+            ` LEFT JOIN favorites f ON f.dish_id=d.id AND f.user_id=$1
+        LEFT JOIN (SELECT i.dish_id, count(*) FILTER (WHERE o.created_at>=now()-interval '7 days') recent,
+        count(*) FILTER (WHERE o.user_id=$1) mine FROM orders o JOIN order_items i ON o.id=i.order_id
+        WHERE o.status<>'CANCELLED' AND (o.created_at>=now()-interval '7 days' OR o.user_id=$1) GROUP BY i.dish_id) stats ON stats.dish_id=d.id
+        WHERE r.city=$2 AND r.is_open ORDER BY f.saved_at DESC NULLS LAST,d.id`,
+          [user, p.city],
+        );
+        const room = (p.limits.max_total ?? Infinity) - basket.total;
+        const items = rows
+          .filter(
+            (d) =>
+              validLabel(d.name) &&
+              validLabel(d.restaurant) &&
+              validLabel(d.cuisine) &&
+              compatible(p, d) &&
+              eta(p, d) <= (p.limits.max_eta ?? Infinity),
+          )
+          .map((d) => ({
+            id: d.id,
+            name: d.name,
+            restaurant: d.restaurant,
+            price: d.price,
+            rating: d.rating,
+            eta: eta(p, d),
+            cuisine: d.cuisine,
+            allergens: d.allergens,
+            recent: d.recent,
+            saved: !!d.saved_at,
+            reason: d.mine
+              ? "Ordered before"
+              : d.cuisine === memory?.favorite_cuisine
+                ? "Favorite cuisine"
+                : d.saved_at
+                  ? "Saved by you"
+                  : basket.total + d.price <= p.budget
+                    ? "Within budget"
+                    : "Highly rated",
+            fits:
+              d.price <= room &&
+              (!basket.items.length ||
+                basket.items[0].restaurant_id === d.restaurant_id),
+            score:
+              (d.mine ? 3 : 0) +
+              (d.cuisine === memory?.favorite_cuisine ? 3 : 0) +
+              (d.saved_at ? 2 : 0) +
+              (basket.total + d.price <= p.budget ? 6 : 0) +
+              d.rating -
+              eta(p, d) / 80,
+          }));
+        const eligible = items.filter((d) => d.fits);
+        const unique = (list: typeof items) =>
+          list
+            .filter((d, i) => list.findIndex((x) => x.name === d.name) === i)
+            .slice(0, 6);
+        return {
+          picks: unique([...eligible].sort((a, b) => b.score - a.score)),
+          trending: unique(
+            eligible
+              .filter((d) => d.recent > 0)
+              .sort((a, b) => b.recent - a.recent || b.rating - a.rating),
+          ),
+          saved: items.filter((d) => d.saved),
+        };
+      }),
+    );
+  });
   api.post("/cart/preflight", async (req, res) => {
     const { text } = z
       .strictObject({ text: z.string().trim().min(1).max(1000) })

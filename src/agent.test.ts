@@ -37,7 +37,11 @@ test("Genie MCP conversations over HTTP", async (t) => {
       body: JSON.stringify({ ...profile, ...overrides }),
     });
     const { token } = await auth.json();
-    return async (message: string, stream = false) => {
+    return async (
+      message: string,
+      stream = false,
+      extra: Record<string, unknown> = {},
+    ) => {
       const response = await fetch(base + "chat", {
         method: "POST",
         headers: {
@@ -45,7 +49,7 @@ test("Genie MCP conversations over HTTP", async (t) => {
           "content-type": "application/json",
           accept: stream ? "text/event-stream" : "application/json",
         },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, ...extra }),
       });
       assert.equal(response.status, 200);
       if (stream) {
@@ -97,6 +101,289 @@ test("Genie MCP conversations over HTTP", async (t) => {
         assert.equal(cart.limits.max_total, 149);
         assert.equal((await ask("fruit custard")).kind, "refuse");
       }
+    },
+  );
+
+  await t.test(
+    "budget follow-ups tighten limits without searching or silently ordering",
+    async () => {
+      const ask = await session();
+      await ask("Mysore Masala Dosa within 10 minutes");
+      const update = await ask("Keep everything under 300");
+      assert.equal(update.kind, "cart");
+      assert.equal(update.cart.limits.max_total, 299);
+      assert.equal(update.cart.total, 343);
+      assert(!update.trace.includes("add_to_cart"));
+      assert.equal((await ask("yes")).kind, "clarify");
+      assert.equal((await ask("under 500")).cart.limits.max_total, 299);
+      const alt = await ask("make it cheaper");
+      assert.equal(alt.kind, "alternative", JSON.stringify(alt));
+      assert(alt.suggestion.price <= 299);
+      assert.equal((await ask("choose alternative")).kind, "preview");
+    },
+  );
+  await t.test(
+    "comparative suggestions keep quantity and require selection then a fresh preview",
+    async () => {
+      const ask = await session();
+      await ask("2 Mysore Masala Dosa within 10 minutes");
+      const proposal = await ask("Actually, make it less spicy");
+      assert.equal(proposal.kind, "alternative", JSON.stringify(proposal));
+      assert(proposal.suggestion.spice_level < 4);
+      assert.equal(proposal.quantity, 2);
+      assert.equal((await ask("yes")).kind, "clarify");
+      assert.equal((await ask("cart")).cart.total, 686);
+      const accepted = await ask("choose alternative");
+      assert.equal(accepted.kind, "preview");
+      assert.equal(accepted.cart.items.length, 1);
+      assert.equal(accepted.cart.items[0].quantity, 2);
+      assert.equal(accepted.cart.items[0].dish_id, proposal.suggestion.id);
+    },
+  );
+  await t.test(
+    "multiple cart lines support named edits, ambiguity and price-based removal",
+    async () => {
+      const ask = await session();
+      await ask("Mysore Masala Dosa within 10 minutes");
+      const two = await ask("add vada");
+      assert.equal(two.cart.items.length, 2);
+      assert.equal((await ask("make it cheaper")).kind, "clarify");
+      const edited = await ask("make the vada two");
+      assert.equal(edited.kind, "preview", JSON.stringify(edited));
+      assert.equal(
+        edited.cart.items.find((i: any) => i.name.includes("Vada")).quantity,
+        2,
+      );
+      const removed = await ask("remove the most expensive item");
+      const prices = edited.cart.items.map((i: any) => i.unit_price);
+      if (prices[0] === prices[1]) assert.equal(removed.kind, "clarify");
+      else assert.equal(removed.cart.items[0].unit_price, Math.min(...prices));
+      assert.equal((await ask("yes")).kind, "clarify");
+    },
+  );
+  await t.test(
+    "repeated alternatives exclude previously shown dishes and preserve restrictions",
+    async () => {
+      const ask = await session();
+      const first = await ask("Mysore Masala Dosa within 10 minutes");
+      const alt = await ask("make it less spicy");
+      const next = await ask("show another option");
+      assert.equal(next.kind, "alternative", JSON.stringify(next));
+      assert.notEqual(next.suggestion.id, alt.suggestion.id);
+      assert.notEqual(next.suggestion.id, first.cart.items[0].dish_id);
+      assert(!next.suggestion.allergens.includes("peanut"));
+      assert(next.suggestion.eta <= 10);
+      assert.equal((await ask("cart")).cart.total, 343);
+    },
+  );
+  await t.test(
+    "a compound request asks first, dessert requests do not add unrelated food",
+    async () => {
+      const ask = await session();
+      assert.equal((await ask("add dosa and idli under 800")).kind, "clarify");
+      assert.equal((await ask("cart")).cart.total, 0);
+      await ask("Mysore Masala Dosa within 10 minutes");
+      const sweet = await ask("add something sweet too");
+      assert.equal(sweet.kind, "refuse", JSON.stringify(sweet));
+      assert.equal((await ask("cart")).cart.total, 343);
+    },
+  );
+
+  await t.test(
+    "unavailable add-on respects original delivery deadline",
+    async () => {
+      const ask = await session();
+      await ask("Mysore Masala Dosa within 10 minutes");
+      const next = await ask("add idli");
+      assert.equal(next.kind, "alternative");
+      assert(next.suggestion.eta <= 10);
+      assert(!next.trace.includes("add_to_cart"));
+      assert.equal((await ask("cart")).cart.total, 343);
+    },
+  );
+  await t.test(
+    "explicit swap targets one named line and retains the other",
+    async () => {
+      const ask = await session();
+      await ask("Mysore Masala Dosa within 10 minutes");
+      await ask("add vada");
+      const next = await ask("swap the dosa for something less spicy");
+      assert.equal(next.kind, "preview", JSON.stringify(next));
+      assert(next.cart.items.some((i: any) => i.name.includes("Vada")));
+      assert(!next.cart.items.some((i: any) => i.dish_id === "D0001"));
+      assert.equal(
+        next.cart.items.reduce((n: number, i: any) => n + i.quantity, 0),
+        2,
+      );
+    },
+  );
+  await t.test(
+    "a reason is read-only and comparison constraints survive another option",
+    async () => {
+      const ask = await session();
+      await ask("Mysore Masala Dosa within 10 minutes");
+      await ask("make it cheaper");
+      const why = await ask("why this one?");
+      assert.equal(why.kind, "alternative");
+      assert.match(why.message, /spice/i);
+      assert(!why.trace.includes("add_to_cart"));
+      const more = await ask("another option");
+      if (more.kind === "alternative") assert(more.suggestion.price < 343);
+      else assert.equal(more.kind, "refuse");
+      assert.equal((await ask("cart")).cart.total, 343);
+    },
+  );
+  await t.test(
+    "unclear and unsupported edits never add a new line",
+    async () => {
+      const ask = await session();
+      await ask("Mysore Masala Dosa within 10 minutes");
+      for (const text of [
+        "make it zero",
+        "swap it for pizza",
+        "make it two and add vada",
+        "make it less spicy and confirm",
+      ]) {
+        const r = await ask(text);
+        assert(!r.trace.includes("add_to_cart"), text);
+        assert(!r.trace.includes("place_order"), text);
+      }
+      assert.equal((await ask("cart")).cart.total, 343);
+    },
+  );
+
+  await t.test(
+    "combined price and spice comparison honors the new hard ceiling",
+    async () => {
+      const ask = await session();
+      await ask("Mysore Masala Dosa within 10 minutes");
+      const alt = await ask("make it cheaper and less spicy under 300");
+      assert.equal(alt.kind, "alternative", JSON.stringify(alt));
+      assert(alt.suggestion.price < 300 && alt.suggestion.spice_level < 4);
+      assert.equal(
+        (await ask("choose alternative")).cart.limits.max_total,
+        299,
+      );
+    },
+  );
+  await t.test(
+    "price or delivery priority produces reviewable suggestions",
+    async () => {
+      const ask = await session();
+      const price = await ask("cheapest masala dosa under 400");
+      assert.equal(price.kind, "alternative", JSON.stringify(price));
+      assert(price.suggestion.price < 400);
+      assert.match(price.message, /lowest price/i);
+      const speed = await ask("fastest masala dosa within 10 minutes");
+      assert.equal(speed.kind, "alternative");
+      assert(speed.suggestion.eta <= 10);
+      assert.equal((await ask("cart")).cart.total, 0);
+      assert.equal((await ask("fastest and cheapest dosa")).kind, "clarify");
+    },
+  );
+
+  await t.test(
+    "group plans honor a strict cap, assign every diner and require checkout approval",
+    async () => {
+      const ask = await session();
+      const result = await ask("Plan a meal for 4 under 1,000", true);
+      assert.equal(result.kind, "meals", JSON.stringify(result));
+      const { cards, cap, id } = result.comparison;
+      assert.equal(cap, 999);
+      assert(cards.length >= 2 && cards.length <= 4);
+      for (const card of cards) {
+        assert.equal(card.items.length, 4);
+        assert(card.total <= cap);
+        assert.equal(
+          card.items.reduce((sum: number, d: any) => sum + d.price, 0),
+          card.total,
+        );
+      }
+      assert(!result.trace.includes("add_to_cart"));
+      const review = await ask("Review meal 1", false, { selection: id });
+      assert.equal(review.kind, "preview", JSON.stringify(review));
+      assert.equal(review.cart.total, cards[0].total);
+      assert.equal(review.cart.limits.max_total, 999);
+      assert.equal(
+        review.cart.items.reduce((n: number, i: any) => n + i.quantity, 0),
+        4,
+      );
+      assert(!review.trace.includes("place_order"));
+      assert.equal((await ask("no")).kind, "declined");
+    },
+  );
+  await t.test(
+    "mixed diets and combined exclusions survive cart handoff",
+    async () => {
+      const ask = await session({ diet: "nonveg", allergens: [] });
+      const people = [
+        { diet: "veg", allergens: ["peanut"] },
+        { diet: "jain", allergens: [] },
+        { diet: "nonveg", allergens: ["tree_nut"] },
+      ];
+      const result = await ask("Plan a group meal", false, {
+        meal: { budget: 1800, people },
+      });
+      assert.equal(result.kind, "meals", JSON.stringify(result));
+      const { cards, id } = result.comparison;
+      const review = await ask("Review meal 1", false, { selection: id });
+      assert.equal(review.kind, "preview");
+      assert.deepEqual([...review.cart.limits.allergens].sort(), [
+        "peanut",
+        "tree_nut",
+      ]);
+      assert.equal(review.cart.total, cards[0].total);
+      const ids = review.cart.items.map((i: any) => i.dish_id);
+      const actual = await db.query<{
+        name: string;
+        veg_type: string;
+        jain_friendly: boolean;
+        allergens: string[];
+      }>(
+        "select name,veg_type,jain_friendly,allergens from dishes where id=ANY($1::text[])",
+        [ids],
+      );
+      assert(
+        actual.rows.some(
+          (d) =>
+            d.jain_friendly &&
+            d.veg_type === "veg" &&
+            d.name === cards[0].items[1].name,
+        ),
+      );
+      assert(
+        actual.rows.every(
+          (d) =>
+            !d.allergens.includes("peanut") &&
+            !d.allergens.includes("tree_nut"),
+        ),
+      );
+    },
+  );
+  await t.test(
+    "invalid, stale, foreign and unaffordable plans cannot change the cart",
+    async () => {
+      const ask = await session(),
+        other = await session();
+      assert.equal((await ask("Plan a meal for 4 under 20")).kind, "refuse");
+      assert.equal((await ask("Plan a meal for 9 under 5000")).kind, "clarify");
+      const result = await ask("plan a meal for 2 within 900");
+      const id = result.comparison.id;
+      assert.equal(
+        (await other("Review meal 1", false, { selection: id })).kind,
+        "clarify",
+      );
+      assert.equal((await ask("yes")).kind, "clarify");
+      assert.equal(
+        (await ask("Review meal 1", false, { selection: id })).kind,
+        "clarify",
+      );
+      assert.equal((await ask("cart")).cart.total, 0);
+      await ask("Mysore Masala Dosa within 10 minutes");
+      const busy = await ask("plan a meal for 2 within 900");
+      assert.equal(busy.kind, "clarify");
+      assert.equal((await ask("cart")).cart.total, 343);
+      assert.equal((await ask("yes")).kind, "clarify");
     },
   );
   const names = new Set<string>();
@@ -172,6 +459,32 @@ test("Genie MCP conversations over HTTP", async (t) => {
       assert.equal((await step("cart", "cart")).cart.total, 0);
     },
   );
+  await t.test(
+    "eight diners can compare, approve once or twice as required, track and cancel",
+    async () => {
+      const ask = await session();
+      const result = await ask("Plan dinner for 8 within 6000");
+      assert.equal(result.kind, "meals");
+      const { cards, id } = result.comparison;
+      const index = cards.findIndex(
+        (card: { total: number }) => card.total > 2000,
+      );
+      const selected = index < 0 ? 0 : index;
+      const review = await ask("Review meal " + (selected + 1), false, {
+        selection: id,
+      });
+      assert.equal(review.kind, "preview");
+      assert.equal(review.cart.total, cards[selected].total);
+      let order = await ask("yes");
+      if (review.cart.total > 2000) {
+        assert.equal(order.kind, "reconfirm");
+        order = await ask("yes");
+      }
+      assert.equal(order.kind, "placed");
+      assert.equal((await ask("track order")).order.id, order.order.id);
+      assert.equal((await ask("cancel my order")).kind, "cancelled");
+    },
+  );
 });
 
 test("optional LLM planner accepts only validated search arguments", async (t) => {
@@ -220,4 +533,79 @@ test("optional LLM planner accepts only validated search arguments", async (t) =
   });
   name = "place_order";
   await assert.rejects(propose("test", options), /Unexpected model action/);
+});
+
+test("meal optimizer respects global budget, avoids greedy choices and minimizes slowest ETA", async () => {
+  const { candidates, comparePlans } = await import("./meals.ts");
+  const base = {
+    restaurant_id: "R001",
+    name: "Rice",
+    allergens: [],
+    spice_level: 1,
+    prep_minutes: 5,
+    veg_type: "veg" as const,
+    jain_friendly: true,
+  };
+  const items = [
+    { ...base, id: "D0001", price: 90, rating: 3, eta: 25 },
+    { ...base, id: "D0002", price: 140, rating: 4, eta: 10 },
+    {
+      ...base,
+      id: "D0003",
+      price: 170,
+      rating: 5,
+      eta: 15,
+      jain_friendly: false,
+    },
+  ];
+  const diners = [
+    { diet: "jain" as const, allergens: [] },
+    { diet: "veg" as const, allergens: [] },
+  ];
+  const options = candidates({ id: "R001", name: "Cafe", items }, diners, 280);
+  assert.equal(options[0].total, 180);
+  assert.equal(options[1].eta, 10);
+  assert.equal(options[2].total, 260);
+  assert.equal(options[2].points, 800);
+  assert.equal(options[2].items[0].id, "D0001");
+  assert.equal(comparePlans(options).length, 3);
+  assert.deepEqual(
+    candidates({ id: "R001", name: "Cafe", items }, diners, 179),
+    [],
+  );
+});
+
+test("variety assigns different dish families while preserving restricted choices", async () => {
+  const { candidates } = await import("./meals.ts");
+  const base = {
+    restaurant_id: "R001",
+    allergens: [],
+    spice_level: 1,
+    prep_minutes: 5,
+    veg_type: "veg" as const,
+    jain_friendly: true,
+    rating: 4,
+    eta: 12,
+  };
+  const items = [
+    { ...base, id: "D0001", name: "Dosa", price: 80 },
+    { ...base, id: "D0002", name: "Dosa (Special)", price: 90 },
+    { ...base, id: "D0003", name: "Idli", price: 110, jain_friendly: false },
+  ];
+  const people = [
+    { diet: "veg" as const, allergens: [] },
+    { diet: "jain" as const, allergens: [] },
+  ];
+  const cafe = { id: "R001", name: "Cafe", items };
+  const varied = candidates(cafe, people, 190).find(
+    (p) => p.label === "Variety",
+  );
+  assert.deepEqual(
+    varied?.items.map((d) => d.name),
+    ["Idli", "Dosa"],
+  );
+  assert.equal(
+    candidates(cafe, people, 189).some((p) => p.label === "Variety"),
+    false,
+  );
 });

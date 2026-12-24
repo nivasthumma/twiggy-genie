@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -364,7 +365,17 @@ export function Basket({
   busy: boolean;
   clear: () => void;
 }) {
-  const blocked = c.items.some((i) => !i.eligible);
+  const [expanded, toggle] = useState(false);
+  const blocked =
+    c.items.some((i) => !i.eligible) ||
+    Object.values(c.checks ?? {}).includes(false);
+  const tests = {
+    diet: "Diet",
+    allergens: "Listed allergens",
+    available: "Restaurant availability",
+    spending: "Hard price limit",
+    time: "Delivery deadline",
+  };
   return (
     <section className="panel basket">
       <div className="between">
@@ -376,6 +387,32 @@ export function Basket({
           {c.items.reduce((a, i) => a + i.quantity, 0)}
         </span>
       </div>
+      {!!c.items.length && c.checks && (
+        <div className="audit">
+          <button aria-expanded={expanded} onClick={() => toggle(!expanded)}>
+            Safety checks / {blocked ? "Review required" : "5 passed"}{" "}
+            <span aria-hidden="true">{expanded ? "-" : "+"}</span>
+          </button>
+          {expanded && (
+            <>
+              {(Object.keys(tests) as (keyof typeof tests)[]).map((k) => (
+                <div className="between" key={k}>
+                  {tests[k]}
+                  <b className="gate" data-pass={c.checks?.[k]}>
+                    {c.checks?.[k] ? "Pass" : "Blocked"}
+                  </b>
+                </div>
+              ))}
+              <small>
+                Based on menu data and saved restrictions. Unset limits pass
+                automatically. Cross-contact is unknown.
+              </small>
+            </>
+          )}
+          {c.over_budget && <div>Above usual budget</div>}{" "}
+          {c.high_value && <div>Two approvals required</div>}
+        </div>
+      )}
       {!c.items.length ? (
         <div className="nothing">
           <Bag />
@@ -485,6 +522,19 @@ export function Tracking({
   busy: boolean;
 }) {
   const index = stages.indexOf(o.status);
+  const [inspect, setInspect] = useState<number | null>(null),
+    [now, tick] = useState(Date.now);
+  useEffect(() => {
+    setInspect(null);
+    tick(Date.now());
+    if (index < 0 || index >= 4) return;
+    const timer = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [index, o.id]);
+  const seconds = Math.min(
+    30,
+    Math.ceil((Date.parse(o.created_at) + (index + 1) * 30000 - now) / 1000),
+  );
   return (
     <section className="panel track">
       <div className="between">
@@ -547,6 +597,14 @@ export function Tracking({
               <small>Home</small>
             </div>
           </div>
+          <small>
+            Simulation /{" "}
+            {index === 4
+              ? "Complete"
+              : seconds > 0
+                ? "Next stage in about " + seconds + "s"
+                : "Waiting for update"}
+          </small>
           <ol className="timeline">
             {stages.map((s, i) => (
               <li
@@ -554,10 +612,40 @@ export function Tracking({
                 key={s}
               >
                 <span>{i <= index && <Check />}</span>
-                {labels[s]}
+                <button
+                  className="stageInfo"
+                  aria-label={"Inspect " + labels[s]}
+                  aria-expanded={inspect === i}
+                  onClick={() => setInspect(inspect === i ? null : i)}
+                >
+                  {labels[s]}
+                </button>
               </li>
             ))}
           </ol>
+          {inspect !== null && (
+            <div className="audit">
+              <b>
+                {inspect === index
+                  ? "Current"
+                  : inspect < index
+                    ? "Completed"
+                    : "Upcoming"}{" "}
+                / {labels[stages[inspect]]}
+              </b>
+              <div>
+                {
+                  [
+                    "Your order has been recorded.",
+                    "The kitchen has accepted the order. This is the last stage for cancellation.",
+                    "Preparation has started. Cancellation is closed.",
+                    "The simulated courier is on the way.",
+                    "The simulation ends here. Find the receipt in My orders.",
+                  ][inspect]
+                }
+              </div>
+            </div>
+          )}
         </>
       )}
       {active(o) && index < 2 && (

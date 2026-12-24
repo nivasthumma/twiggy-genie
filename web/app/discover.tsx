@@ -1,3 +1,4 @@
+import { Food, Save, type Saves } from "./dashboard";
 import { Modal } from "./panels";
 import { useState, useEffect } from "react";
 import {
@@ -35,6 +36,7 @@ type Dish = {
 };
 
 export function Discover({
+  saves,
   token,
   profile,
   cart,
@@ -43,6 +45,7 @@ export function Discover({
   review,
   checkout,
 }: {
+  saves: Saves;
   token: string;
   profile: Profile;
   cart: Cart;
@@ -145,10 +148,29 @@ export function Discover({
           {diets[profile.diet]} · {profile.city}
         </span>
       </div>
-      <h1>{selected?.name ?? "Discover food"}</h1>
+      {selected ? (
+        <div className="venueHero">
+          <div>
+            <small>
+              {selected.cuisine} / {profile.city}
+            </small>
+            <h1>{selected.name}</h1>
+            <span>
+              <Star /> {selected.rating} · From {money(selected.min_price)} ·{" "}
+              {selected.eta} min
+            </span>
+          </div>
+          <img
+            src={"/store-" + (Number(selected.id.slice(1)) % 4) + ".svg"}
+            alt=""
+          />
+        </div>
+      ) : (
+        <h1>Discover food</h1>
+      )}
       <p>
         {selected
-          ? selected.cuisine + " · Prices per serving"
+          ? "Illustrative images · Prices per serving"
           : restaurant
             ? "Showing your cart’s restaurant. Empty your cart to switch."
             : "Explore open restaurants that match your food preferences."}
@@ -290,7 +312,6 @@ export function Discover({
                 className="place venue"
                 onClick={() => {
                   select(r);
-                  setQuery("");
                 }}
               >
                 <img
@@ -333,7 +354,11 @@ export function Discover({
               const count =
                 cart.items.find((i) => i.dish_id === d.id)?.quantity ?? 0;
               return (
-                <div className="place" key={d.id}>
+                <div className="place menuTile" key={d.id}>
+                  <div className="menuArt">
+                    <Food name={d.name} />
+                    <Save id={d.id} name={d.name} saves={saves} busy={busy} />
+                  </div>
                   <span className="name">
                     <b>{d.name}</b>
                     <small>

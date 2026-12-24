@@ -140,3 +140,11 @@ security boundary. See [deployment notes](DEPLOYMENT.md).
 The Discover view uses the authenticated restaurant and menu routes, with debounced queries and an explicit handoff to chat for checkout. Four local SVG storefronts depict fictional venues. The home view uses the profile and orders already fetched during refresh. It displays the last non-cancelled order, while the usual-order action requests a fresh suggestion through the agent. The optional tour holds its step in React state.
 
 Migration 006 adds a nullable favorite_cuisine to accounts. Only an explicit chat command saves a catalog cuisine. The agent scores up to six eligible menus for time-based suggestions to bound tool calls. This can miss better dishes farther down the list. New logins do not restore pending checkout approvals.
+
+## Local dashboard and reorder
+
+Migration 007 creates favorites with a composite user and dish key. An authenticated GET /api/dashboard computes suggestions on demand for the current city. The query groups non-cancelled order items by dish for seven-day trends and also counts orders owned by the current profile. The response never returns other diners' identities. Empty activity produces an empty trending list. The personal score adds weight for an affordable dish, past orders, a saved cuisine and saved dishes, then uses rating and delivery time. See src/commerce.ts for the weights.
+
+The client sends an order ID and a fixed review action to /api/chat. Inside the session transaction, src/agent.ts matches the owner and order, checks for an empty basket, calls get_menu and validates all quantities at today's prices. Only then does it use add_to_cart and preview_order. No prior approval is reused. If a tool rejects the cart edit, the chat savepoint rolls the changes back.
+
+The meal optimizer and comparative suggestions from Phases 19 and 20 are documented in PHASE19.md and PHASE20.md. These updates have no automatic production rollout.

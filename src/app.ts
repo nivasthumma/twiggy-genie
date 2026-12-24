@@ -50,11 +50,15 @@ export async function createApp(db:Store, migrate=true) {
       await tx.exec(readFileSync(new URL('../db/006.sql',import.meta.url),'utf8'))
       await tx.exec('INSERT INTO migrations VALUES (6)')
     }
+    if(!(await tx.query('SELECT version FROM migrations WHERE version=7')).rows.length){
+      await tx.exec(readFileSync(new URL('../db/007.sql',import.meta.url),'utf8'))
+      await tx.exec('INSERT INTO migrations VALUES (7)')
+    }
   })
   const app = express()
   app.disable('x-powered-by')
   if (process.env.VERCEL) app.set('trust proxy',1)
-  app.use((_req,res,next) => { res.set('Cache-Control','no-store'); next() })
+  app.use((_req,res,next) => { res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'}); next() })
   app.use(express.json({limit:'16kb'}))
   app.use(['/api/auth','/api/eval'],rateLimit({windowMs:60000,limit:60}))
 
