@@ -297,6 +297,8 @@ test("signed-in memory survives a fresh login and can be forgotten", async ({
   async function say(text: string, answer: string) {
     const input = page.getByLabel("Message Genie");
     await input.fill(text);
+    // The account label changes before the authenticated profile finishes loading.
+    await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
     await input.press("Enter");
     await expect(page.locator(".response").last()).toContainText(answer);
     await expect(page.getByText("For now", { exact: true })).toBeEnabled();

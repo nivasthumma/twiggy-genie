@@ -2,14 +2,18 @@
 
 [Public application](https://twiggy-genie-weld-eta.vercel.app/) · [Recorded HTTPS results](live-results.json)
 
-## Phase 15 prerequisite
+## Phase 17 release
 
-Before releasing Phase 15, apply migration 006 using the hosted migration procedure below. Verify accounts.favorite_cuisine exists in the target schema. The deployed function skips migrations. The recorded live results below predate Phase 15.
+Commit [c875ad5](https://github.com/nivasthumma/twiggy-genie/commit/c875ad5) was deployed as Vercel deployment dpl_GQ3cLSDo83uCKB9Ev1re8i9rMpYU. Migration 006 was applied inside one transaction in twiggy_live. A separate read verified version 6 and the nullable accounts.favorite_cuisine column. Existing data was preserved. The hosted function skips automatic migrations.
+
+Inspector passed discovery and all eight calls. The live evaluation recorded 35 direct successes and five verified fallbacks among 40 distinct fixture IDs. No constraint violations were detected. See live-results.json for timing and individual outcomes.
+
+All 15 Chrome journeys passed in the final HTTPS run. The first run sent Enter before the account refresh enabled Send. The test now waits for that control before submitting. The app retains the draft if Enter is pressed during refresh. The follow-up commit contains only test, documentation and evaluation changes.
 
 ## Release design
 
 1. The existing Neon database has a dedicated schema named `twiggy_live`. The production role needs access to it. Run `CREATE SCHEMA IF NOT EXISTS twiggy_live` once in the intended database and set `TWIGGY_SCHEMA=twiggy_live` and a pooled TLS `DATABASE_URL` in both the migration shell and the Production environment. Never expose either as a public Next.js variable.
-2. After the local dataset setup, run `npm run seed:hosted` with those variables. It verifies all fixture rows, then applies missing migrations. The deployed function uses migrate=false. Production verified migration 005, 120 restaurants, 3,000 dishes and 40 intent fixtures.
+2. After the local dataset setup, run `npm run seed:hosted` with those variables. It verifies all fixture rows, then applies missing migrations. The deployed function uses migrate=false. Production verified migration 006, 120 restaurants, 3,000 dishes and 40 intent fixtures.
 3. Vercel uses the repository root, Other preset and [vercel.json](vercel.json). The build verifies MiniLM and tokenizer checksums and exports the Next.js interface into web/out. Only that directory is served as static content. API and MCP traffic goes to the same Node function in Singapore. The function bundles the private inference assets and WebAssembly runtime. The local Next proxy is disabled during export.
 4. This release was deployed from the CLI. GitHub pushes do not automatically redeploy it. Verify the linked project with `vercel project inspect` before any authorized release. Check the build logs and rerun the live tests after changing runtime or routing.
 
@@ -39,4 +43,4 @@ Without this variable, the tests start isolated local servers. The live evaluato
 
 ## Operational limits
 
-The first Vercel build reported TS2688 for Node type definitions in the function transpilation step but completed and served requests. Repository type checks pass. Recheck this diagnostic on rebuild. The preview and production schemas share a Neon database and role. Shared infrastructure, provider quotas, in-process rate limits and test account retention need monitoring. Speech adapters are simulated in automated tests. Orders use fixture data and never dispatch real deliveries.
+The Phase 17 Vercel build also reported TS2688 for Node type definitions in the function transpilation step but completed and served requests. Repository type checks pass. Investigate type resolution in the isolated function transpiler before the next upgrade. The preview and production schemas share a Neon database and role. Shared infrastructure, provider quotas, in-process rate limits and test account retention need monitoring. Speech adapters are simulated in automated tests. Orders use fixture data and never dispatch real deliveries.

@@ -1,5 +1,7 @@
 # Phase 16 submission audit
 
+This is the historical pre-release audit. See [Phase 17 production verification](DEPLOYMENT.md) for current status.
+
 The supplied AccioJob brief requires live functionality. These are local results unless a public check is explicitly identified. Hidden tasks and interview scoring are unavailable.
 
 ## Required work

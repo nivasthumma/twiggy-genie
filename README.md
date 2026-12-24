@@ -2,14 +2,14 @@
 
 [Open the live app](https://twiggy-genie-weld-eta.vercel.app/) · [Deployment and walkthrough](DEPLOYMENT.md) · [Live results](live-results.json)
 
-## Phase 10 public verification
+## Phase 17 public verification
 
 The public MCP endpoint is `https://twiggy-genie-weld-eta.vercel.app/mcp`.
 Use `https://twiggy-genie-weld-eta.vercel.app/api` for the PowerShell base below.
 Keep the returned bearer token active until testing is complete. Inspector verified
 discovery and all eight calls including checkout, tracking and cancellation.
-All eight public Chrome journeys passed, including SSE and a separate group
-browser context. Speech APIs were simulated. All 40 local backend tests passed.
+All 15 public Chrome journeys passed, including SSE, account memory and a separate group
+browser context. Speech APIs were simulated. All 43 local backend tests passed.
 
 | Live evaluation | Result |
 | --- | ---: |
@@ -17,8 +17,8 @@ browser context. Speech APIs were simulated. All 40 local backend tests passed.
 | Verified fallbacks, counted separately | 5/5 |
 | Detected constraint violations | 0 |
 | Mean tool calls | 6.60 |
-| Mean first chat response | 837.92 ms |
-| Mean total chat time per case | 990.55 ms |
+| Mean first chat response | 892.92 ms |
+| Mean total chat time per case | 1,019.83 ms |
 | External model API spend | $0 |
 
 Four scenarios ran concurrently over HTTPS. Times include network transit for chat,
@@ -181,10 +181,11 @@ tests passed. The 40 live outcomes matched Phase 10 after excluding timings.
 
 Local redesign — Codex added a responsive Discover view, two-dish comparison,
 budget visualization and order timeline using the existing commerce APIs.
-See [the frontend guide](FRONTEND.md) for a local demo. The public link above
-still points to the Phase 10 release.
+See [the frontend guide](FRONTEND.md) for a local demo. Phase 17 published this redesign.
 
-## Phase 15 local workflow
+Phase 17 used Codex to push the release, migrate Neon, deploy to Vercel, run HTTPS verification and prepare the submission materials.
+
+## Personalized recommendations
 
 Sign in and say "Remember I like South Indian". Only an exact cuisine from the catalog can be saved. Use "What do you remember?" to inspect this setting and "Forget my preference" to remove it. The latter leaves existing order history intact. No transcript or checkout confirmation is copied to another login.
 
