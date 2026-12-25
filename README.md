@@ -2,14 +2,13 @@
 
 [Open the live app](https://twiggy-genie-weld-eta.vercel.app/) · [Deployment and walkthrough](DEPLOYMENT.md) · [Live results](live-results.json)
 
-## Phase 17 public verification
+## Phase 24 public verification
 
 The public MCP endpoint is `https://twiggy-genie-weld-eta.vercel.app/mcp`.
 Use `https://twiggy-genie-weld-eta.vercel.app/api` for the PowerShell base below.
 Keep the returned bearer token active until testing is complete. Inspector verified
 discovery and all eight calls including checkout, tracking and cancellation.
-All 15 public Chrome journeys passed, including SSE, account memory and a separate group
-browser context. Speech APIs were simulated. All 43 local backend tests passed.
+All 22 Chrome journeys passed on the public URL, including group ordering, mobile checkout, favorites, spending and SSE tracking. Speech APIs used test doubles. A clean Chrome incognito session opened the public app and reached a guest cart preview with five safety checks. All 63 local backend tests passed. See [release notes](DEPLOYMENT.md) for browser coverage and build diagnostics.
 
 | Live evaluation | Result |
 | --- | ---: |
@@ -17,8 +16,8 @@ browser context. Speech APIs were simulated. All 43 local backend tests passed.
 | Verified fallbacks, counted separately | 5/5 |
 | Detected constraint violations | 0 |
 | Mean tool calls | 6.60 |
-| Mean first chat response | 892.92 ms |
-| Mean total chat time per case | 1,019.83 ms |
+| Mean first chat response | 653.25 ms |
+| Mean total chat time per case | 763.80 ms |
 | External model API spend | $0 |
 
 Four scenarios ran concurrently over HTTPS. Times include network transit for chat,
@@ -136,18 +135,20 @@ Supply lat and lng together. Use synthetic data locally.
 
 See [architecture and walkthrough](ARCHITECTURE.md).
 
-## Phase 21 local dashboard
+## Personalized dashboard
 
-Open **For you** to see ranked picks, seven-day order trends and favorites. Use the heart in Discover or on a dashboard card to save a dish. Reorder reconstructs the previous quantities using current menu prices and opens a confirmation preview. Start with an empty cart. See the [dashboard demo](PHASE21.md) for details. The hosted release still runs Phase 17. Migration 007 is required before deploying this revision.
+Open **For you** to see ranked picks, seven-day order trends and favorites. Use the heart in Discover or on a dashboard card to save a dish. Reorder reconstructs the previous quantities using current menu prices and opens a confirmation preview. Start with an empty cart. See the [dashboard demo](PHASE21.md) for details. Migration 007 is active on the hosted database.
 
 ## AI usage log
+
+Phase 24 used Codex to push the release, apply migration 007, deploy to Vercel and run production tests. Phase 22 used Codex for ranking explanations, safety indicators, MCP inspection, tracking and spending reports. See the [walkthrough](PHASE22.md). The Phase 23 review above records the local pre-release checks.
 
 Phase 21 used Codex for the dashboard, recommendation scores, favorites, reordering, responsive navigation and local verification. Image generation produced two original food contact sheets. Dish images are illustrative and do not describe actual ingredients.
 
 
-Phase 20 used Codex for group meal optimization, the per-diner form, comparison cards, session checks and local regression testing. Production remains on Phase 17.
+Phase 20 used Codex for group meal optimization, the per-diner form, comparison cards, session checks and local regression testing.
 
-Phase 19 used Codex to implement cart references, comparative suggestions and review controls, write regression tests and run local checks. The public release remains Phase 17.
+Phase 19 used Codex to implement cart references, comparative suggestions and review controls, write regression tests and run local checks.
 
 Phases 14 to 16 used Codex to implement Discover, dish comparison, account cuisine memory, recommendation ranking, simulated tracking, illustrated venues, an optional guided tour, accessibility improvements and Playwright coverage. Codex ran the local checks and drafted the release audit. Review these changes before submitting.
 

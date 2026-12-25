@@ -148,3 +148,9 @@ Migration 007 creates favorites with a composite user and dish key. An authentic
 The client sends an order ID and a fixed review action to /api/chat. Inside the session transaction, src/agent.ts matches the owner and order, checks for an empty basket, calls get_menu and validates all quantities at today's prices. Only then does it use add_to_cart and preview_order. No prior approval is reused. If a tool rejects the cart edit, the chat savepoint rolls the changes back.
 
 The meal optimizer and comparative suggestions from Phases 19 and 20 are documented in PHASE19.md and PHASE20.md. These updates have no automatic production rollout.
+
+## Release 24 verification and reporting
+
+The Vercel function opens a pooled PostgreSQL transaction with the twiggy_live search path. Migration 007 was applied separately before publication. The spending query aggregates non-cancelled orders for this profile before joining line items for cuisine totals, so a multi-dish order contributes once. Historical totals use the checkout price. Personalized savings suggestions are deterministic.
+
+The MCP wrapper measures each call and returns selected inputs, status and output summaries. The UI links events by step. Ranking explanations use recorded selection facts. The cart and checkout validator share diet, allergen, availability, deadline and price checks. The browser countdown estimates stage timing while server events control the status.

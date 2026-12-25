@@ -2,18 +2,18 @@
 
 [Public application](https://twiggy-genie-weld-eta.vercel.app/) · [Recorded HTTPS results](live-results.json)
 
-## Phase 17 release
+## Phase 24 release
 
-Commit [c875ad5](https://github.com/nivasthumma/twiggy-genie/commit/c875ad5) was deployed as Vercel deployment dpl_GQ3cLSDo83uCKB9Ev1re8i9rMpYU. Migration 006 was applied inside one transaction in twiggy_live. A separate read verified version 6 and the nullable accounts.favorite_cuisine column. Existing data was preserved. The hosted function skips automatic migrations.
+Vercel deployment dpl_3xi7rtGjPkR7kiSjy3hmyurmcKtt serves [release commit 6d5f15c](https://github.com/nivasthumma/twiggy-genie/commit/6d5f15c). The follow-up commit records verification results. Migration 007 was committed in the twiggy_live schema on Neon. The migration created favorites and the recent active orders index. The catalog retained 120 restaurants, 3,000 dishes and 40 intents.
 
-Inspector passed discovery and all eight calls. The live evaluation recorded 35 direct successes and five verified fallbacks among 40 distinct fixture IDs. No constraint violations were detected. See live-results.json for timing and individual outcomes.
+MCP Inspector discovered and called all eight tools on the public endpoint. All 40 distinct intent IDs ran over HTTPS. The 35 successes exclude three approved substitutes and two declined requests. The five missing categories were independently checked across open and closed venues. No constraint violations were detected.
 
-All 15 Chrome journeys passed in the final HTTPS run. The first run sent Enter before the account refresh enabled Send. The test now waits for that control before submitting. The app retains the draft if Enter is pressed during refresh. The follow-up commit contains only test, documentation and evaluation changes.
+All 22 Chrome journeys passed on the public URL, including group ordering, mobile checkout, favorites, spending and SSE tracking. Speech APIs used test doubles. Chrome incognito opened the public site without prior cookies, added a masala dosa as a guest and displayed the confirmation preview, recommendation explanation and five safety checks. The response included frame protection.
 
 ## Release design
 
 1. The existing Neon database has a dedicated schema named `twiggy_live`. The production role needs access to it. Run `CREATE SCHEMA IF NOT EXISTS twiggy_live` once in the intended database and set `TWIGGY_SCHEMA=twiggy_live` and a pooled TLS `DATABASE_URL` in both the migration shell and the Production environment. Never expose either as a public Next.js variable.
-2. After the local dataset setup, run `npm run seed:hosted` with those variables. It verifies all fixture rows, then applies missing migrations. The deployed function uses migrate=false. Production verified migration 006, 120 restaurants, 3,000 dishes and 40 intent fixtures.
+2. After the local dataset setup, run `npm run seed:hosted` with those variables. It verifies all fixture rows, then applies missing migrations. The deployed function uses migrate=false. Production verified migration 007, 120 restaurants, 3,000 dishes and 40 intent fixtures.
 3. Vercel uses the repository root, Other preset and [vercel.json](vercel.json). The build verifies MiniLM and tokenizer checksums and exports the Next.js interface into web/out. Only that directory is served as static content. API and MCP traffic goes to the same Node function in Singapore. The function bundles the private inference assets and WebAssembly runtime. The local Next proxy is disabled during export.
 4. This release was deployed from the CLI. GitHub pushes do not automatically redeploy it. Verify the linked project with `vercel project inspect` before any authorized release. Check the build logs and rerun the live tests after changing runtime or routing.
 
@@ -43,4 +43,4 @@ Without this variable, the tests start isolated local servers. The live evaluato
 
 ## Operational limits
 
-The Phase 17 Vercel build also reported TS2688 for Node type definitions in the function transpilation step but completed and served requests. Repository type checks pass. Investigate type resolution in the isolated function transpiler before the next upgrade. The preview and production schemas share a Neon database and role. Shared infrastructure, provider quotas, in-process rate limits and test account retention need monitoring. Speech adapters are simulated in automated tests. Orders use fixture data and never dispatch real deliveries.
+The Phase 24 Vercel function build again reported TS2688 for Node type definitions in the function transpilation step but completed and served requests. Repository type checks pass. Investigate type resolution in the isolated function transpiler before the next upgrade. The preview and production schemas share a Neon database and role. Shared infrastructure, provider quotas, in-process rate limits and test account retention need monitoring. Speech adapters are simulated in automated tests. Orders use fixture data and never dispatch real deliveries.
