@@ -114,7 +114,7 @@ The tests use isolated in-memory databases and the cached ZIP.
 
 ## Try the API
 
-After seeding, run `npm start` to apply migrations 002–007 and listen on 127.0.0.1
+After seeding, run `npm start` to apply migrations 002 through 008 and listen on 127.0.0.1
 (port 3001 by default). Stop the server before running seed or verify.
 In a second PowerShell window, create a disposable evaluator and read its profile.
 
