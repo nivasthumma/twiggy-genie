@@ -154,3 +154,7 @@ The meal optimizer and comparative suggestions from Phases 19 and 20 are documen
 The Vercel function opens a pooled PostgreSQL transaction with the twiggy_live search path. Migration 007 was applied separately before publication. The spending query aggregates non-cancelled orders for this profile before joining line items for cuisine totals, so a multi-dish order contributes once. Historical totals use the checkout price. Personalized savings suggestions are deterministic.
 
 The MCP wrapper measures each call and returns selected inputs, status and output summaries. The UI links events by step. Ranking explanations use recorded selection facts. The cart and checkout validator share diet, allergen, availability, deadline and price checks. The browser countdown estimates stage timing while server events control the status.
+
+## Collaborative ordering
+
+Migration 008 links each guest share to a host cart line. The host cart lock serializes guest additions with checkout. A POST event stream validates the invitation and publishes revision changes. Each participant fetches a personal view without receiving other users' allergy profiles or identifiers. A fresh checkout preview is necessary after any cart edit. See [group ordering](PHASE29.md) for invitation expiry, attribution rules and budget enforcement.

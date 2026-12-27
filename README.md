@@ -2,26 +2,26 @@
 
 [Open the live app](https://twiggy-genie-weld-eta.vercel.app/) · [Deployment and walkthrough](DEPLOYMENT.md) · [Live results](live-results.json)
 
-## Local feature preview
+## Live features
 
-See [collaborative ordering](PHASE29.md) for the shared budget, per-person amounts, conflict warnings, live group panel and migration 008. See [restaurant map and radius controls](PHASE28.md) for the Phase 28 Discover view. Open **Build a request** to compose an English or Hinglish draft with a price cap and optional deadline. [Ranked substitutes and consent](PHASE27.md) explains the unavailable-food cases and how to reproduce them locally. These changes are separate from the Phase 24 public release.
+See [collaborative ordering](PHASE29.md) for the shared budget, per-person amounts, conflict warnings, live group panel and migration 008. See [restaurant map and radius controls](PHASE28.md) for the Phase 28 Discover view. Open **Build a request** to compose an English or Hinglish draft with a price cap and optional deadline. [Ranked substitutes and consent](PHASE27.md) explains the unavailable-food cases and how to reproduce them locally.
 
-## Phase 24 public verification
+## Phase 29 public verification
 
 The public MCP endpoint is `https://twiggy-genie-weld-eta.vercel.app/mcp`.
 Use `https://twiggy-genie-weld-eta.vercel.app/api` for the PowerShell base below.
 Keep the returned bearer token active until testing is complete. Inspector verified
 discovery and all eight calls including checkout, tracking and cancellation.
-All 22 Chrome journeys passed on the public URL, including group ordering, mobile checkout, favorites, spending and SSE tracking. Speech APIs used test doubles. A clean Chrome incognito session opened the public app and reached a guest cart preview with five safety checks. All 63 local backend tests passed. See [release notes](DEPLOYMENT.md) for browser coverage and build diagnostics.
+Five targeted Chrome journeys passed on the public release, including shared checkout in separate browser sessions, the bilingual builder, two substitution flows and mobile restaurant maps. The full local suite passed 71 backend tests and 26 browser journeys. See [release notes](DEPLOYMENT.md) for build diagnostics.
 
 | Live evaluation | Result |
 | --- | ---: |
 | Original tasks satisfied | 35/40 (87.5%) |
 | Verified fallbacks, counted separately | 5/5 |
 | Detected constraint violations | 0 |
-| Mean tool calls | 6.60 |
-| Mean first chat response | 653.25 ms |
-| Mean total chat time per case | 763.80 ms |
+| Mean tool calls | 6.72 |
+| Mean first chat response | 692.90 ms |
+| Mean total chat time per case | 896.15 ms |
 | External model API spend | $0 |
 
 Four scenarios ran concurrently over HTTPS. Times include network transit for chat,
