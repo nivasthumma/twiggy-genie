@@ -39,6 +39,10 @@ model setup and the eight-tool walkthrough. The live deployment uses hosted Post
 
 ## Reviewer access and feature status
 
+For a live MCP test, use the PowerShell example under [Try the API](#try-the-api) with `$base = 'https://twiggy-genie-weld-eta.vercel.app/api'`. Each `POST /api/eval/token` issues a fresh identity. Use its token as a Bearer credential for Streamable HTTP at `https://twiggy-genie-weld-eta.vercel.app/mcp`. Run the logout line only after completing the tool calls.
+
+The eight tool names are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`. Pass the confirmation ID returned by preview to checkout after explicit approval.
+
 Use **Masala dosa** in a fresh browser tab for a guest demo. For a login test, choose
 **Sign in** then **Create an account**, enter a unique test email and a new password
 of 12–128 characters, sign out, then sign back in. No shared account is seeded.
@@ -49,7 +53,7 @@ for configuration. Local mode needs no hosted database or paid model key.
 
 ## Phase 9 · Local feature demo
 
-See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migrations through 007.  [The Phase 8 audit](AUDIT.md) is a historical snapshot.
+See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migrations through 008.  [The Phase 8 audit](AUDIT.md) is a historical snapshot.
 
 ## Phase 29 local results
 
