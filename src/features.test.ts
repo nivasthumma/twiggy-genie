@@ -23,6 +23,16 @@ test("India dayparts and conservative Hinglish commands", () => {
     0,
   ).limits;
   assert.equal(limits?.max_total, 299);
+  for (const suffix of ["me", "mein"]) {
+    const parsed = preflight(
+      normalizeRequest(
+        "Mujhe masala dosa 400 rupaye se kam 60 minute " + suffix + " chahiye",
+      ),
+      0,
+    );
+    assert.equal(parsed.limits?.max_eta, 60);
+    assert.equal(parsed.limits?.max_total, 399);
+  }
   assert(limits?.allergens?.includes("peanut"));
 });
 
@@ -208,6 +218,50 @@ test("group ordering and private memory over authenticated HTTP", async (t) => {
           (d: any) => d.id === "D0003",
         ),
       );
+    },
+  );
+  await t.test(
+    "concurrent group additions, accounting, conflicts, cap and revocation",
+    async () => {
+      const account = async (allergens: string[] = []) =>
+        (await request("eval/token", "", { ...profile, allergens })).token;
+      const owner = await account(),
+        a = await account(),
+        b = await account(),
+        restricted = await account(["gluten"]);
+      await request("cart/items", owner, { dish_id: "D0003", quantity: 1 });
+      const share = await request("group", owner, { cap: 1029 });
+      const read = (t: string) => request("group/menu", t, share);
+      const add = (t: string, status = 200) =>
+        request("group/menu", t, { ...share, dish_id: "D0003" }, status);
+      assert((await read(restricted)).conflicts.includes("Rava Upma"));
+      await add(restricted, 409);
+      await Promise.all([add(a), add(b)]);
+      const summary = await read(a);
+      assert.equal(summary.host, false);
+      assert.equal(summary.hard, true);
+      assert.equal(summary.total, 1029);
+      assert.equal(summary.budget, 1029);
+      assert.deepEqual(
+        summary.people.map((p: any) => p.amount),
+        [343, 343, 343],
+      );
+      assert.equal(summary.people.filter((p: any) => p.mine).length, 1);
+      assert(!JSON.stringify(summary).includes(owner));
+      await add(a, 409);
+      await request("cart/items/D0003", owner, { quantity: 1 }, 200, "PUT");
+      assert.equal(
+        (await read(owner)).people.reduce(
+          (n: number, p: any) => n + p.amount,
+          0,
+        ),
+        343,
+      );
+      const next = await request("group", owner, {});
+      await request("group/menu", a, share, 404);
+      assert.equal((await request("group/menu", owner, next)).people.length, 1);
+      await request("group", owner, undefined, 204, "DELETE");
+      await request("group/menu", b, next, 404);
     },
   );
   await t.test("group edits respect the host's explicit cap", async () => {

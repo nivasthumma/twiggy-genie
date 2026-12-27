@@ -54,6 +54,10 @@ export async function createApp(db:Store, migrate=true) {
       await tx.exec(readFileSync(new URL('../db/007.sql',import.meta.url),'utf8'))
       await tx.exec('INSERT INTO migrations VALUES (7)')
     }
+    if(!(await tx.query('SELECT version FROM migrations WHERE version=8')).rows.length){
+      await tx.exec(readFileSync(new URL('../db/008.sql',import.meta.url),'utf8'))
+      await tx.exec('INSERT INTO migrations VALUES (8)')
+    }
   })
   const app = express()
   app.disable('x-powered-by')

@@ -166,7 +166,27 @@ test("commerce HTTP", async (t) => {
       const q =
         "?q=mysore&veg=true&min_rating=4.7&max_eta=10&max_price=343&cuisine=South%20Indian&min_spice=4";
       const result = await a("restaurants" + q);
-      assert(result.some((r: any) => r.id === "R001"));
+      const nearby = result.find((r: any) => r.id === "R001");
+      assert(nearby);
+      assert.equal(nearby.distance_km, 0);
+      assert.equal(nearby.estimated_location, false);
+      assert.deepEqual(nearby.origin, { lat: nearby.lat, lng: nearby.lng });
+      const cityUser = await user({
+        ...profile,
+        lat: undefined,
+        lng: undefined,
+      });
+      const venues = await cityUser("restaurants");
+      assert(venues.length > 0);
+      assert(
+        venues.every(
+          (r: any) =>
+            r.estimated_location &&
+            r.distance_km >= 0 &&
+            Number.isFinite(r.origin.lat) &&
+            Number.isFinite(r.origin.lng),
+        ),
+      );
       const menu = await a("restaurants/R001/menu" + q);
       assert.equal(menu.items[0].id, item.dish_id);
       assert.equal(menu.items[0].eta, 10);

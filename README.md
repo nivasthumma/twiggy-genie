@@ -2,6 +2,10 @@
 
 [Open the live app](https://twiggy-genie-weld-eta.vercel.app/) · [Deployment and walkthrough](DEPLOYMENT.md) · [Live results](live-results.json)
 
+## Local feature preview
+
+See [collaborative ordering](PHASE29.md) for the shared budget, per-person amounts, conflict warnings, live group panel and migration 008. See [restaurant map and radius controls](PHASE28.md) for the Phase 28 Discover view. Open **Build a request** to compose an English or Hinglish draft with a price cap and optional deadline. [Ranked substitutes and consent](PHASE27.md) explains the unavailable-food cases and how to reproduce them locally. These changes are separate from the Phase 24 public release.
+
 ## Phase 24 public verification
 
 The public MCP endpoint is `https://twiggy-genie-weld-eta.vercel.app/mcp`.
@@ -47,13 +51,13 @@ for configuration. Local mode needs no hosted database or paid model key.
 
 See [the Phase 9 walkthrough](PHASE9.md) for history-based recommendations, time-of-day suggestions, Hinglish, browser voice controls, group links and live order events. Local startup applies migrations through 007.  [The Phase 8 audit](AUDIT.md) is a historical snapshot.
 
-## Phase 23 local results
+## Phase 29 local results
 
 [AccioJob criteria and security review](PHASE23.md) covers the five catalog gaps and pre-deployment checks. Codex helped refine responsive controls, the spending query, trace rendering, security headers and regression tests.
 
 [Demo and implementation guide](PHASE22.md) covers explainable ranking, server safety checks, MCP inspection, interactive tracking and spending insights.
 
-The production build, 63 backend tests, 22 browser journeys and all eight MCP Inspector calls passed locally. See the [meal planner walkthrough](PHASE20.md) and [conversation demo](PHASE19.md) for the workflows and limitations. Speech input and output used test doubles.
+The production build, 71 backend tests, 26 browser journeys and all eight MCP Inspector calls passed locally. See the [meal planner walkthrough](PHASE20.md) and [conversation demo](PHASE19.md) for the workflows and limitations. Speech input and output used test doubles.
 
 Run `npm run eval` after setup. [Per-intent results](eval-results.json)
 cover all 40 records with local quantized MiniLM ranking and scripted approvals.
@@ -62,9 +66,9 @@ cover all 40 records with local quantized MiniLM ranking and scripted approvals.
 | --- | ---: |
 | Task success | 35/40 (87.5%) |
 | Detected constraint violations | 0 |
-| Mean tool calls per case | 6.60 |
-| Mean first reply | 194.80 ms |
-| Mean scenario latency | 211.80 ms |
+| Mean tool calls per case | 6.72 |
+| Mean first reply | 921.63 ms |
+| Mean scenario latency | 988.65 ms |
 | External inference cost | $0 |
 
 Five cases had zero open menu items in their requested category. All five
@@ -140,6 +144,8 @@ See [architecture and walkthrough](ARCHITECTURE.md).
 Open **For you** to see ranked picks, seven-day order trends and favorites. Use the heart in Discover or on a dashboard card to save a dish. Reorder reconstructs the previous quantities using current menu prices and opens a confirmation preview. Start with an empty cart. See the [dashboard demo](PHASE21.md) for details. Migration 007 is active on the hosted database.
 
 ## AI usage log
+
+Codex assisted with Phase 29 streaming, contribution accounting, access checks and integration testing. Codex helped implement the Phase 28 Leaflet view, API distance fields and browser checks. Codex assisted with the Phase 26 bilingual draft builder, deadline parsing, Phase 27 substitute selection and local regression tests.
 
 Phase 24 used Codex to push the release, apply migration 007, deploy to Vercel and run production tests. Phase 22 used Codex for ranking explanations, safety indicators, MCP inspection, tracking and spending reports. See the [walkthrough](PHASE22.md). The Phase 23 review above records the local pre-release checks.
 

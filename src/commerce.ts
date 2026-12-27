@@ -70,14 +70,19 @@ export function eta(
   p: { lat: number; lng: number },
   d: { lat: number; lng: number; prep_minutes: number },
 ) {
+  return d.prep_minutes + Math.ceil((distanceKm(p, d) * 60) / 25);
+}
+function distanceKm(
+  p: { lat: number; lng: number },
+  d: { lat: number; lng: number },
+) {
   const rad = Math.PI / 180;
   const a =
     Math.sin(((d.lat - p.lat) * rad) / 2) ** 2 +
     Math.cos(p.lat * rad) *
       Math.cos(d.lat * rad) *
       Math.sin(((d.lng - p.lng) * rad) / 2) ** 2;
-  const km = 12742 * Math.asin(Math.sqrt(Math.min(1, a)));
-  return d.prep_minutes + Math.ceil((km * 60) / 25);
+  return 12742 * Math.asin(Math.sqrt(Math.min(1, a)));
 }
 const selectDish = `SELECT d.*, d.rating::float8 AS rating,r.name AS restaurant,r.city,r.cuisine,r.is_open,
  r.lat,r.lng,r.rating::float8 AS restaurant_rating`;
@@ -271,6 +276,10 @@ export function service(db: Store, userId: string) {
             eta: Math.min(...list.map((x) => x.eta)),
             estimated_location: p.estimated,
             matching_dishes: list.length,
+            lat: d.lat,
+            lng: d.lng,
+            distance_km: distanceKm(p, d),
+            origin: { lat: p.lat, lng: p.lng },
           };
         });
       });
@@ -318,6 +327,30 @@ export function service(db: Store, userId: string) {
  DO UPDATE SET quantity=excluded.quantity`,
             [p.id, id, n],
           );
+          // Host reductions consume unassigned portions first, then newest guest shares.
+          if (old && n < old.quantity) {
+            let left = n;
+            const { rows } = await tx.query<{
+              member: string;
+              portions: number;
+            }>(
+              "SELECT member,portions FROM group_shares WHERE host=$1 AND dish=$2 ORDER BY joined_at,member",
+              [p.id, id],
+            );
+            for (const row of rows) {
+              if (left <= 0)
+                await tx.query(
+                  "DELETE FROM group_shares WHERE host=$1 AND dish=$2 AND member=$3",
+                  [p.id, id, row.member],
+                );
+              else if (left < row.portions)
+                await tx.query(
+                  "UPDATE group_shares SET portions=$4 WHERE host=$1 AND dish=$2 AND member=$3",
+                  [p.id, id, row.member, left],
+                );
+              left -= row.portions;
+            }
+          }
           validate(await cart(tx, p));
         }
         await tx.query(
@@ -645,21 +678,76 @@ export function commerce(db: Store) {
     res.status(201).json(await service(db, res.locals.userId).place(req.body));
   });
   // An invitation grants add-only access to one existing single-restaurant cart.
-  api.post("/group", async (_, res) => {
-    const key = fresh();
-    const result = await db.query(
-      "UPDATE carts SET invite_hash=$1,invite_until=now()+interval '30 minutes' WHERE user_id=$2 AND EXISTS(SELECT 1 FROM cart_items WHERE user_id=$2) RETURNING invite_until",
-      [digest(key), res.locals.userId],
-    );
-    if (!result.rows.length)
-      throw new CommerceError("Add a dish before starting a group.");
-    res.json({ key });
+  api.post("/group", async (req, res) => {
+    const { cap } = z
+      .strictObject({
+        cap: z.number().int().positive().max(2147483647).optional(),
+      })
+      .parse(req.body ?? {});
+    await db
+      .transaction(async (tx) => {
+        const p = await customer(tx, res.locals.userId);
+        if (cap !== undefined) {
+          const basket = await cart(tx, p);
+          if (cap < basket.total || cap > (p.limits.max_total ?? Infinity))
+            throw new CommerceError(
+              "Choose a cap covering the cart without raising an existing limit.",
+            );
+          if (cap !== p.limits.max_total)
+            await tx.query(
+              "UPDATE carts SET limits=$1,version=version+1 WHERE user_id=$2",
+              [JSON.stringify({ ...p.limits, max_total: cap }), p.id],
+            );
+        }
+        const key = fresh();
+        const result = await tx.query(
+          "UPDATE carts SET invite_hash=$1,invite_until=now()+interval '30 minutes' WHERE user_id=$2 AND EXISTS(SELECT 1 FROM cart_items WHERE user_id=$2) RETURNING invite_until",
+          [digest(key), res.locals.userId],
+        );
+        if (!result.rows.length)
+          throw new CommerceError("Add a dish before starting a group.");
+        return key;
+      })
+      .then((key) => res.json({ key }));
   });
   api.delete("/group", async (_, res) => {
     await db.query("UPDATE carts SET invite_hash=NULL WHERE user_id=$1", [
       res.locals.userId,
     ]);
     res.sendStatus(204);
+  });
+  // Stream revision numbers only. Invitation secrets never enter the URL.
+  api.post("/group/events", async (req, res) => {
+    const hash = digest(
+      z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .parse(req.body.key),
+    );
+    res.set({
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    });
+    res.flushHeaders();
+    let previous = -1;
+    const until = Date.now() + 24000;
+    try {
+      while (!res.destroyed && Date.now() < until) {
+        const { rows } = await db.query<{ version: number }>(
+          "SELECT version::int FROM carts WHERE invite_hash=$1 AND invite_until>clock_timestamp()",
+          [hash],
+        );
+        const version = rows[0]?.version ?? null;
+        if (version !== previous)
+          res.write("data: " + JSON.stringify(version) + "\n\n");
+        if (version === null) break;
+        previous = version;
+        await delay(1200);
+      }
+    } finally {
+      res.end();
+    }
   });
   api.post("/group/menu", async (req, res) => {
     const { key, dish_id } = z
@@ -713,9 +801,66 @@ export function commerce(db: Store) {
         if (!items.some((d) => d.id === dish_id))
           throw new CommerceError("Dish unavailable for this group");
         await owner.edit("post", { dish_id, quantity: 1 });
+        if (res.locals.userId !== p.id)
+          await tx.query(
+            `INSERT INTO group_shares(host,member,dish,portions) VALUES($1,$2,$3,1)
+          ON CONFLICT(host,member,dish) DO UPDATE SET portions=group_shares.portions+1`,
+            [p.id, res.locals.userId, dish_id],
+          );
         return { added: true };
       }
-      return { items, city: p.city };
+      const { rows } = await tx.query<{
+        member: string;
+        dish: string;
+        portions: number;
+      }>(
+        "SELECT member,dish,portions FROM group_shares WHERE host=$1 ORDER BY joined_at,member",
+        [p.id],
+      );
+      const members = [p.id, ...new Set(rows.map((row) => row.member))];
+      const people = members.map((id, index) => {
+        const lines = current.items.flatMap((item) => {
+          const shares = rows.filter((row) => row.dish === item.dish_id);
+          const quantity =
+            index === 0
+              ? item.quantity - shares.reduce((n, r) => n + r.portions, 0)
+              : (shares.find((r) => r.member === id)?.portions ?? 0);
+          return quantity
+            ? [
+                {
+                  name: item.name,
+                  quantity,
+                  amount: quantity * item.unit_price,
+                },
+              ]
+            : [];
+        });
+        return {
+          label: index === 0 ? "Host" : "Guest " + index,
+          mine: id === res.locals.userId,
+          lines,
+          amount: lines.reduce((sum, l) => sum + l.amount, 0),
+        };
+      });
+      const foods = await tx.query<Dish>(
+        "SELECT d.* FROM dishes d JOIN cart_items i ON i.dish_id=d.id WHERE i.user_id=$1",
+        [p.id],
+      );
+      const conflicts = foods.rows
+        .filter((d) => !compatible(member, d))
+        .map((d) => (validLabel(d.name) ? d.name : "Unavailable dish"));
+      return {
+        items,
+        city: p.city,
+        people,
+        conflicts,
+        excluded: menu.items.filter((d) => !compatible(member, d)).length,
+        total: current.total,
+        version: current.version,
+        budget: p.limits.max_total ?? p.budget,
+        hard: p.limits.max_total !== undefined,
+        host: p.id === res.locals.userId,
+      };
     });
     res.json(result);
   });

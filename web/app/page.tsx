@@ -1,4 +1,6 @@
 "use client";
+import { SubstituteCards } from "./substitutes";
+import { OrderBuilder } from "./order-builder";
 import { Dashboard } from "./dashboard";
 import { MealForm, MealCards } from "./meals";
 import { Compass, Utensils } from "lucide-react";
@@ -165,6 +167,7 @@ function Tour({ close }: { close: () => void }) {
   );
 }
 function Welcome({
+  build,
   profile,
   orders,
   send,
@@ -172,6 +175,7 @@ function Welcome({
   account,
 }: {
   profile: Profile;
+  build: () => void;
   orders: Order[];
   account: boolean;
   send: (s: string) => void;
@@ -208,6 +212,9 @@ function Welcome({
           Quick tour
         </button>
       </div>
+      <button className="buildOrder" disabled={busy} onClick={build}>
+        <SlidersHorizontal /> Build a request <small>English / Hinglish</small>
+      </button>
       {recent && (
         <button
           disabled={busy}
@@ -444,8 +451,8 @@ export default function Page() {
     const el = thread.current;
     if (!el) return;
     const latest =
-      turns.at(-1)?.reply?.comparison &&
-      el.querySelector("article:last-child .mealCompare");
+      (turns.at(-1)?.reply?.comparison || turns.at(-1)?.reply?.alternatives) &&
+      el.querySelector("article:last-child :is(.mealCompare,.substitutes)");
     if (latest)
       el.scrollTop +=
         latest.getBoundingClientRect().top - el.getBoundingClientRect().top - 6;
@@ -761,6 +768,7 @@ export default function Page() {
               )}
               {!turns.length ? (
                 <Welcome
+                  build={() => open("builder")}
                   orders={orders}
                   profile={profile}
                   account={account}
@@ -838,36 +846,73 @@ export default function Page() {
                                 }
                               />
                             )}
-                            {enabled && r?.kind === "alternative" && (
-                              <div className="choices refinements">
+                            {enabled && r?.broaden && (
+                              <div className="choices">
                                 <button
                                   className="secondary"
-                                  onClick={() => send("Choose alternative")}
+                                  onClick={() =>
+                                    send("Compare other foods", {
+                                      selection: r.broaden,
+                                    })
+                                  }
                                 >
-                                  {r.replacement
-                                    ? "Review replacement"
-                                    : "Add suggestion"}
+                                  Compare other foods{" "}
+                                  {r.cap !== undefined
+                                    ? "up to " + money(r.cap)
+                                    : ""}
                                 </button>
                                 <button
-                                  className="secondary"
-                                  onClick={() => send("Show another option")}
+                                  className="link"
+                                  onClick={() => send("No")}
                                 >
-                                  Another option
-                                </button>
-                                <button
-                                  className="secondary"
-                                  onClick={() => send("Something cheaper")}
-                                >
-                                  Cheaper option
-                                </button>
-                                <button
-                                  className="secondary"
-                                  onClick={() => send("Why this one?")}
-                                >
-                                  Why this one?
+                                  No thanks
                                 </button>
                               </div>
                             )}
+                            {r?.alternatives && (
+                              <SubstituteCards
+                                list={r.alternatives}
+                                enabled={enabled}
+                                select={(n) =>
+                                  send("Choose alternative " + n, {
+                                    selection: r.alternatives!.id,
+                                  })
+                                }
+                                decline={() => send("No")}
+                              />
+                            )}
+                            {enabled &&
+                              r?.kind === "alternative" &&
+                              !r.alternatives && (
+                                <div className="choices refinements">
+                                  <button
+                                    className="secondary"
+                                    onClick={() => send("Choose alternative")}
+                                  >
+                                    {r.replacement
+                                      ? "Review replacement"
+                                      : "Add suggestion"}
+                                  </button>
+                                  <button
+                                    className="secondary"
+                                    onClick={() => send("Show another option")}
+                                  >
+                                    Another option
+                                  </button>
+                                  <button
+                                    className="secondary"
+                                    onClick={() => send("Something cheaper")}
+                                  >
+                                    Cheaper option
+                                  </button>
+                                  <button
+                                    className="secondary"
+                                    onClick={() => send("Why this one?")}
+                                  >
+                                    Why this one?
+                                  </button>
+                                </div>
+                              )}
                             {r?.order && (
                               <button
                                 className="link"
@@ -1045,6 +1090,7 @@ export default function Page() {
           title={
             (
               {
+                builder: "Build a request",
                 meal: "Plan a meal",
                 group: "Group order",
                 settings: "Your preferences",
@@ -1064,6 +1110,17 @@ export default function Page() {
               {prefs}
             </>
           )}
+          {panel === "builder" && (
+            <OrderBuilder
+              profile={profile}
+              existing={draft}
+              useDraft={(message) => {
+                setDraft(message);
+                close();
+                requestAnimationFrame(() => input.current?.focus());
+              }}
+            />
+          )}
           {panel === "meal" && (
             <MealForm
               profile={profile}
@@ -1075,6 +1132,7 @@ export default function Page() {
           {panel === "group" && (
             <>
               <Group
+                review={() => send("Review order")}
                 guest={guest}
                 invite={invite}
                 link={link}

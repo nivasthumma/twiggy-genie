@@ -44,7 +44,9 @@ type State = {
   pending?: Preview;
   second?: boolean;
   order?: string;
+  broaden?: { id: string; version: number; quantity: number };
   offer?: {
+    shortlist?: { id: string; choices: Dish[] };
     dish: Dish;
     quantity: number;
     version: number;
@@ -230,7 +232,27 @@ async function turn(
     );
   }
   try {
-    const s = normalizeRequest(text);
+    let s = normalizeRequest(text);
+    const numbered = /^choose alternative (\d+)$/.exec(s);
+    const broaden = state.broaden;
+    delete state.broaden;
+    const compare = s === "compare other foods";
+    if (numbered || compare) {
+      if (meal || reorder) return ask("Please choose one action.");
+      const list = state.offer?.shortlist;
+      const id = compare ? broaden?.id : list?.id;
+      if (!id || (selection && id !== selection))
+        return ask("Those suggestions changed. Please search again.");
+      if (numbered) {
+        const item = list?.choices[Number(numbered[1]) - 1];
+        if (!item || !state.offer)
+          return ask("Which listed option would you like?");
+        state.offer = { ...state.offer, dish: item };
+        s = "choose alternative";
+      } else s = "cheapest food";
+      selection = undefined;
+    } else if (/^choose alternative\s+\d/.test(s))
+      return ask("Please select a single option for review.");
     if (reorder) {
       delete state.meals;
       delete state.pending;
@@ -505,6 +527,8 @@ async function turn(
       );
     }
     const cart = await call("view_cart");
+    if (compare && broaden?.version !== cart.version)
+      return ask("Your cart or preferences changed. Please search again.");
     if (/^(view |show |show my |my )?cart$/.test(s))
       return reply(
         "cart",
@@ -978,7 +1002,7 @@ async function turn(
     }
     if (!accept) {
       try {
-        limits = await refine(plan, text, limits);
+        if (!compare) limits = await refine(plan, text, limits);
         state.limits = limits;
       } catch {
         return ask(
@@ -986,7 +1010,11 @@ async function turn(
         );
       }
     }
-    const quantity = accept ? offer.quantity : plan.quantity;
+    const quantity = accept
+      ? offer.quantity
+      : compare && broaden
+        ? broaden.quantity
+        : plan.quantity;
     const replacing = accept
       ? cart.items.find((i) => i.dish_id === offer.replaceId)
       : undefined;
@@ -1009,6 +1037,7 @@ async function turn(
     const fastest = /\b(?:fastest|quickest|soonest)\b/.test(s);
     if (cheapest && fastest)
       return ask("Should I prioritize price or delivery time?");
+    const venues = new Map<string, string>();
     const find = async (exact: boolean) => {
       const args = {
         ...filters,
@@ -1039,13 +1068,31 @@ async function turn(
           ...args,
           restaurant_id: choice.id,
         });
+        venues.set(choice.id, choice.name);
         dishes.push(...result.items);
       }
       return dishes;
     };
     let chosen: Dish | undefined;
-    if (accept) chosen = offer.dish;
-    else {
+    if (accept) {
+      chosen = offer.dish;
+      if (offer.shortlist) {
+        const menu = await call("get_menu", {
+          restaurant_id: chosen.restaurant_id,
+          limits,
+        });
+        const current = menu.items.find((d) => d.id === offer.dish.id);
+        if (
+          !current ||
+          current.price !== chosen.price ||
+          current.name !== chosen.name ||
+          current.eta !== chosen.eta
+        )
+          return ask(
+            "The menu or ETA changed. Please search again before adding a substitute.",
+          );
+      }
+    } else {
       const needsSelection =
         !!plan.cuisine && !!limits.allergens?.length && !plan.q;
       const requested = await find(true);
@@ -1061,20 +1108,29 @@ async function turn(
       if (
         !valid.length &&
         (plan.cuisine === "Desserts" || dessert.test(plan.q ?? ""))
-      )
+      ) {
+        const snapshot = await call("view_cart");
+        state.broaden = {
+          id: crypto.randomUUID(),
+          quantity,
+          version: snapshot.version,
+        };
         return reply(
           "refuse",
           "No matching dessert is available for this cart and its filters. I kept your cart and restrictions unchanged. Would you like to search another food category?",
+          { broaden: state.broaden.id, cap: limits.max_total },
         );
-      const list = valid.length
-        ? valid
-        : (await find(false)).filter(
-            (d) =>
-              !(
-                /\b(lunch|dinner|breakfast|meal)\b/.test(s) &&
-                dessert.test(d.name)
-              ),
-          );
+      }
+      const list =
+        valid.length || compare
+          ? valid
+          : (await find(false)).filter(
+              (d) =>
+                !(
+                  /\b(lunch|dinner|breakfast|meal)\b/.test(s) &&
+                  dessert.test(d.name)
+                ),
+            );
       const eligible = list.filter((d) => !plan.mild || d.spice_level <= 2);
       if (cheapest) eligible.sort((a, b) => a.price - b.price);
       if (fastest) eligible.sort((a, b) => a.eta - b.eta);
@@ -1105,7 +1161,13 @@ async function turn(
       if (!chosen)
         return reply(
           "refuse",
-          "I found no eligible option. I kept your restrictions and cart unchanged.",
+          compare
+            ? "I found no other eligible food" +
+                (limits.max_total !== undefined
+                  ? " within your INR " + limits.max_total + " cart cap"
+                  : "") +
+                ". Your diet, allergens and cart are unchanged."
+            : "I found no eligible option. I kept your restrictions and cart unchanged.",
         );
       if (
         cheapest ||
@@ -1118,7 +1180,61 @@ async function turn(
       ) {
         // Preflight may have persisted stricter limits and advanced the version.
         const snapshot = await call("view_cart");
-        state.offer = { dish: chosen, quantity, version: snapshot.version };
+        const showChoices = !valid.length || compare;
+        const choices: Dish[] = [];
+        const names = new Set<string>();
+        if (showChoices)
+          for (const { choice: d } of ranked) {
+            const key = d.name.toLowerCase().trim();
+            if (names.has(key)) continue;
+            names.add(key);
+            choices.push(d);
+            if (choices.length === 3) break;
+          }
+        const shortlist = choices.length
+          ? { id: crypto.randomUUID(), choices }
+          : undefined;
+        state.offer = {
+          dish: chosen,
+          quantity,
+          version: snapshot.version,
+          shortlist,
+        };
+        const first = chosen.price * quantity;
+        const ingredient = s.match(/\b(chicken|paneer|mutton)\b/)?.[1];
+        const alternatives = shortlist && {
+          id: shortlist.id,
+          quantity,
+          cap: limits.max_total,
+          options: choices.map((d, i) => {
+            const subtotal = d.price * quantity;
+            return {
+              name: d.name,
+              restaurant: venues.get(d.restaurant_id),
+              price: d.price,
+              subtotal,
+              total: snapshot.total + subtotal,
+              difference: subtotal - first,
+              eta: d.eta,
+              reason: [
+                i === 0
+                  ? fastest
+                    ? "Fastest in shortlist"
+                    : cheapest
+                      ? "Lowest price in shortlist"
+                      : "Closest language match"
+                  : "Rank " + (i + 1),
+                ingredient && d.name.toLowerCase().includes(ingredient)
+                  ? "Keeps " + ingredient
+                  : "",
+                d.rating + " stars",
+                "Spice " + d.spice_level + "/5",
+              ]
+                .filter(Boolean)
+                .join(" / "),
+            };
+          }),
+        };
         return reply(
           "alternative",
           (!valid.length
@@ -1142,7 +1258,7 @@ async function turn(
               ? "The new total will require two approvals. "
               : "") +
             "Say “choose alternative” to add it for review.",
-          { suggestion: chosen, quantity },
+          { suggestion: chosen, quantity, alternatives },
         );
       }
     }

@@ -71,6 +71,106 @@ test("Genie MCP conversations over HTTP", async (t) => {
       return response.json();
     };
   }
+  for (const sample of readData(".local/source.zip").eval_intents.filter((i) =>
+    [5, 15, 20, 29, 34].includes(i.id),
+  )) {
+    await t.test(
+      "consent and price comparison for missing category " + sample.id,
+      async () => {
+        const ask = await session({
+          ...sample.profile,
+          budget: sample.profile.budget ?? 500,
+        });
+        let response = await ask(sample.text);
+        assert(!response.trace.includes("add_to_cart"));
+        const dessert = sample.text.includes("dessert");
+        if (dessert) {
+          assert.equal(response.kind, "refuse");
+          assert.equal(response.cap, 149);
+          response = await ask("compare other foods", false, {
+            selection: response.broaden,
+          });
+        }
+        if (sample.id === 34) {
+          assert.equal(response.kind, "refuse");
+          assert.match(response.message, /149/);
+          assert(!response.trace.includes("add_to_cart"));
+          const actual = (await ask("cart")).cart;
+          assert.equal(actual.total, 0);
+          assert.equal(actual.limits.max_total, 149);
+          assert.equal((await ask("choose alternative 1")).kind, "clarify");
+          return;
+        }
+        const list = response.alternatives;
+        assert(list, JSON.stringify(response));
+        assert(list.options.length >= 1 && list.options.length <= 3);
+        assert(!response.trace.includes("add_to_cart"));
+        assert.equal((await ask("cart")).cart.total, 0);
+        for (const item of list.options) {
+          assert.equal(item.subtotal, item.price * list.quantity);
+          assert.equal(
+            item.difference,
+            item.subtotal - list.options[0].subtotal,
+          );
+          if (dessert) assert(item.total < 150);
+          else
+            assert.match(item.name, sample.id === 5 ? /paneer/i : /chicken/i);
+        }
+        assert.equal((await ask("yes")).kind, "clarify");
+        assert.equal(
+          (
+            await ask("choose alternative 1", false, {
+              selection: crypto.randomUUID(),
+            })
+          ).kind,
+          "clarify",
+        );
+        const n = Math.min(2, list.options.length);
+        const preview = await ask("choose alternative " + n, false, {
+          selection: list.id,
+        });
+        assert.equal(preview.kind, "preview", JSON.stringify(preview));
+        assert.equal(preview.cart.total, list.options[n - 1].total);
+        assert.equal(preview.cart.items[0].name, list.options[n - 1].name);
+        assert(!preview.trace.includes("place_order"));
+        assert.equal((await ask("no")).kind, "declined");
+        assert.equal(
+          (await ask("choose alternative 1", false, { selection: list.id }))
+            .kind,
+          "clarify",
+        );
+      },
+    );
+  }
+  await t.test(
+    "a substituted dish cannot be added at a changed price",
+    async () => {
+      const ask = await session({ city: "Delhi", diet: "nonveg" });
+      const result = await ask("chicken biryani for two");
+      const dish = result.suggestion.id;
+      await db.query("UPDATE dishes SET price=price+1 WHERE id=$1", [dish]);
+      try {
+        const changed = await ask("choose alternative 1", false, {
+          selection: result.alternatives.id,
+        });
+        assert.equal(changed.kind, "clarify");
+        assert(!changed.trace.includes("add_to_cart"));
+        assert.equal((await ask("cart")).cart.total, 0);
+      } finally {
+        await db.query("UPDATE dishes SET price=price-1 WHERE id=$1", [dish]);
+      }
+    },
+  );
+  await t.test("declining a ranked list revokes every option", async () => {
+    const ask = await session({ city: "Delhi", diet: "nonveg" });
+    const first = await ask("chicken biryani for two");
+    assert.equal((await ask("no")).kind, "declined");
+    const replay = await ask("choose alternative 1", false, {
+      selection: first.alternatives.id,
+    });
+    assert.equal(replay.kind, "clarify");
+    assert.equal((await ask("cart")).cart.total, 0);
+  });
   await t.test(
     "unavailable dish requires explicit substitution before checkout",
     async () => {

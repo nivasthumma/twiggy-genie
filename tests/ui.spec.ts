@@ -163,6 +163,7 @@ test("group link works in a separate browser context", async ({
   await page.getByText("Masala dosa", { exact: true }).click();
   await expect(page.locator(".choices")).toBeVisible();
   await page.getByText("Group", { exact: true }).click();
+  await page.getByLabel("Optional shared cart cap").fill("1500");
   await page.getByText("Create group link").click();
   const url = await page.getByLabel("Group link").inputValue();
   await page.getByLabel("Close", { exact: true }).click();
@@ -172,8 +173,20 @@ test("group link works in a separate browser context", async ({
     await friend.getByText("View group menu").click({ timeout: 12000 });
     await friend.locator(".groupItem").first().click({ timeout: 10000 });
     await expect(friend.locator("dialog [role=status]")).toContainText("Added");
+    await expect(friend.locator(".memberBill")).toHaveCount(2);
+    await expect(friend.locator(".splitBill")).toContainText("Guest 1 (you)");
+    await expect(friend.locator(".splitBill")).toContainText("hard limit");
+    await expect(friend.getByText("Review group checkout")).toHaveCount(0);
     await expect(page.locator(".count")).toHaveText("2");
     await expect(page.locator(".choices")).toHaveCount(0);
+    await page.getByText("Group", { exact: true }).click();
+    await expect(page.locator(".memberBill")).toHaveCount(2);
+    await page
+      .locator(".splitBill")
+      .screenshot({ path: "test-results/group29.png" });
+    await page.getByText("Review group checkout").click();
+    await page.getByRole("button", { name: /^Confirm order/ }).click();
+    await expect(friend.getByText("Sharing closed or expired.")).toBeVisible();
   } finally {
     await friend.close();
   }
@@ -575,4 +588,112 @@ test("compact phone inspector, safety controls and spending report", async ({
     ),
   ).toBe(true);
   await page.screenshot({ path: "test-results/phone23.png" });
+});
+
+test("Hinglish builder preserves drafts and applies price and ETA without auto-ordering", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.locator("textarea").fill("existing");
+  await page.locator(".buildOrder").click();
+  await button("Hinglish").click();
+  await page.getByLabel("Delivery within").selectOption("60");
+  await page.getByLabel("Cart total under").fill("400");
+  await expect(button("Use draft")).toBeDisabled();
+  await page.getByLabel("Replace my unsent message").check();
+  await page
+    .locator(".builder")
+    .screenshot({ path: "test-results/builder.png" });
+  await button("Use draft").click();
+  await expect(page.locator("textarea")).toHaveValue(
+    "Mujhe masala dosa 400 rupaye se kam 60 minute mein chahiye",
+  );
+  await expect(page.locator(".mobileBag small")).toHaveText("0");
+  const response = page.waitForResponse((r) => r.url().endsWith("/api/chat"));
+  await button("Send message").click();
+  await expect(page.locator(".choices")).toBeVisible();
+  const stream = await (await response).text();
+  expect(stream).toContain('"max_total":399');
+  expect(stream).toContain('"max_eta":60');
+});
+
+test("ranked substitutes require selection and checkout consent", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Preferences");
+  await page.getByLabel("Delivery city").selectOption("Pune");
+  await click("Save preferences");
+  await expect(page.locator(".city")).toHaveText("Pune");
+  await page
+    .locator("textarea")
+    .fill("order 10 paneer biryanis for the office");
+  await click("Send message");
+  const cards = page.locator(".swapOption");
+  await expect(cards.nth(1)).toBeVisible();
+  await expect(page.locator(".mobileBag small")).toHaveText("0");
+  await expect(page.locator(".substitutes")).toContainText(
+    "compared with option 1",
+  );
+  await page
+    .locator(".substitutes")
+    .screenshot({ path: "test-results/ranked27.png" });
+  const selected = (await cards.nth(1).locator("strong").innerText()).slice(3);
+  await cards.nth(1).getByRole("button").click();
+  await expect(page.locator(".response").last()).toContainText(selected);
+  await expect(
+    page.getByRole("button", { name: /^Confirm order/ }),
+  ).toBeVisible();
+  await expect(page.locator(".mobileBag small")).toHaveText("10");
+  await click("Not now");
+  await expect(page.locator(".response").last()).toContainText("unchanged");
+});
+test("dessert alternatives need permission to widen the search", async ({
+  page,
+}) => {
+  await page.getByText("Preferences", { exact: true }).click();
+  await page.getByLabel("Delivery city").selectOption("Mumbai");
+  await page.getByText("Save preferences").click();
+  await expect(page.locator(".city")).toHaveText("Mumbai");
+  await page.locator("textarea").fill("a dessert under 150");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.locator(".swapOption")).toHaveCount(0);
+  await page.getByRole("button", { name: /Compare other foods.*149/ }).click();
+  await expect(page.locator(".swapOption").first()).toBeVisible();
+  await page.getByText("Keep my cart unchanged").click();
+  await expect(page.locator(".response").last()).toContainText("unchanged");
+});
+test("restaurant map radius and mobile menu handoff", async ({ page }) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Discover").click();
+  await page.getByLabel("Sort results").selectOption("distance");
+  await expect(page.locator(".venue").first()).toContainText("km");
+  await button("Map").click();
+  await expect(page.locator(".venuePin").first()).toBeVisible();
+  await button("Next restaurant").click();
+  await expect(page.locator(".geoCard small")).toContainText("2 /");
+  await page.getByLabel("Delivery radius").selectOption("10");
+  await expect(page.locator(".deliveryRing")).toBeAttached();
+  await button("Fit all restaurants").click();
+  await page.screenshot({ path: "test-results/map28.png" });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator(".venuePin[aria-pressed=true]").press("Enter");
+  await page.locator(".geoPanel").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/phone28.png" });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await button("View menu").click();
+  await expect(page.locator(".menuTile").first()).toBeVisible();
+  await button("Restaurants").click();
+  await expect(page.locator(".streetMap")).toBeVisible();
+  await button("List").click();
+  await expect(page.getByLabel("Delivery radius")).toHaveValue("10");
 });

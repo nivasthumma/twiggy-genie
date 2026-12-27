@@ -1,3 +1,4 @@
+import "leaflet/dist/leaflet.css";
 import "@fontsource-variable/dm-sans/index.css";
 import "@fontsource-variable/manrope/index.css";
 import "./style.css";

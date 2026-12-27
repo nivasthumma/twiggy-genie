@@ -147,7 +147,75 @@ export function Voice({
   );
 }
 
+type Shared = {
+  city: string;
+  version: number;
+  total: number;
+  budget: number;
+  hard: boolean;
+  host: boolean;
+  conflicts: string[];
+  excluded: number;
+  people: {
+    label: string;
+    mine: boolean;
+    amount: number;
+    lines: { name: string; quantity: number; amount: number }[];
+  }[];
+  items: { id: string; name: string; price: number }[];
+};
+function Split({ data }: { data: Shared }) {
+  const left = data.budget - data.total;
+  return (
+    <section className="splitBill" aria-label="Shared cart">
+      <div className="between">
+        <strong>Shared cart</strong>
+        <b>{money(data.total)}</b>
+      </div>
+      <progress
+        aria-label="Shared spending"
+        value={Math.min(data.total, Math.max(1, data.budget))}
+        max={Math.max(1, data.budget)}
+      />
+      <small>
+        {money(Math.abs(left))} {left < 0 ? "over" : "left"} &middot;{" "}
+        {money(data.budget)} {data.hard ? "hard limit" : "host target"}
+      </small>
+      {data.people.map((person) => (
+        <div className="memberBill" key={person.label}>
+          <div className="between">
+            <strong>
+              {person.label}
+              {person.mine ? " (you)" : ""}
+            </strong>
+            <b>{money(person.amount)}</b>
+          </div>
+          {person.lines.map((line, i) => (
+            <div className="between" key={i}>
+              <span>
+                {line.quantity} &times; {line.name}
+              </span>
+              <span>{money(line.amount)}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+      {!!data.conflicts.length && (
+        <p role="alert">
+          Outside your dietary preferences or allergen limits:{" "}
+          {data.conflicts.join(", ")}. Avoid sharing these portions.
+        </p>
+      )}
+      {data.excluded > 0 && (
+        <small>
+          {data.excluded} menu options hidden for your restrictions.
+        </small>
+      )}
+    </section>
+  );
+}
 export function Group({
+  review,
   guest,
   invite,
   link,
@@ -156,6 +224,7 @@ export function Group({
   run,
   hasItems,
 }: {
+  review: () => void;
   guest: () => Promise<string>;
   invite: string;
   link: string;
@@ -164,11 +233,72 @@ export function Group({
   run: (fn: () => Promise<void>) => Promise<void>;
   hasItems: boolean;
 }) {
-  const [menu, setMenu] = useState<{
-    city: string;
-    items: { name: string; id: string; price: number }[];
-  }>();
+  const [menu, setMenu] = useState<Shared>(),
+    [joined, join] = useState(false),
+    [cap, setCap] = useState(""),
+    [connection, status] = useState("");
   const [note, setNote] = useState("");
+  const key = invite ? (joined ? invite : "") : link.split("#group=")[1] || "";
+  useEffect(() => {
+    setMenu(undefined);
+    if (!key) return;
+    const ctrl = new AbortController(),
+      signal = ctrl.signal;
+    async function listen() {
+      let version = -1;
+      while (!signal.aborted) {
+        try {
+          status("Connecting...");
+          const token = await guest();
+          if (signal.aborted) return;
+          const response = await fetch("/api/group/events", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + token,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ key }),
+            signal,
+          });
+          if (!response.ok || !response.body) throw Error();
+          const reader = response.body
+            .pipeThrough(new TextDecoderStream())
+            .getReader();
+          let buffer = "";
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done || signal.aborted) break;
+            buffer += value;
+            const blocks = buffer.split(/\r?\n\r?\n/);
+            buffer = blocks.pop()!;
+            for (const block of blocks) {
+              if (!block.startsWith("data:")) continue;
+              const next = JSON.parse(block.slice(5));
+              if (next === null) {
+                setMenu(undefined);
+                status("Sharing closed or expired.");
+                return;
+              }
+              if (next !== version) {
+                const fresh = await api<Shared>("group/menu", token, { key });
+                if (signal.aborted) return;
+                version = fresh.version;
+                setMenu(fresh);
+              }
+              status("Live updates");
+            }
+          }
+        } catch {
+          if (!signal.aborted)
+            status("Connection interrupted. Reconnecting...");
+        }
+        if (!signal.aborted)
+          await new Promise((resolve) => setTimeout(resolve, 900));
+      }
+    }
+    void listen();
+    return () => ctrl.abort();
+  }, [key]);
   if (invite)
     return (
       <>
@@ -176,22 +306,19 @@ export function Group({
           Choose a dish for the host’s cart. Your current diet and allergies
           also apply. Only the host can check out.
         </p>
-        {!menu ? (
+        {!joined && (
           <button
             className="primary wide"
             disabled={busy}
-            onClick={() =>
-              void run(async () =>
-                setMenu(
-                  await api("group/menu", await guest(), { key: invite }),
-                ),
-              )
-            }
+            onClick={() => join(true)}
           >
             View group menu
           </button>
-        ) : (
+        )}
+        <small>{connection}</small>
+        {menu && (
           <>
+            <Split data={menu} />
             <h3>Group menu · {menu.city}</h3>
             <p role="status">{note}</p>
             {!menu.items.length && <p>No compatible items available.</p>}
@@ -228,6 +355,15 @@ export function Group({
       </p>
       {link && (
         <>
+          <small>{connection}</small>
+          {menu && (
+            <>
+              <Split data={menu} />
+              <button className="primary wide" disabled={busy} onClick={review}>
+                Review group checkout
+              </button>
+            </>
+          )}
           <input
             aria-label="Group link"
             readOnly
@@ -248,6 +384,21 @@ export function Group({
           </button>
         </>
       )}
+      <label>
+        Optional shared cart cap (INR)
+        <input
+          type="number"
+          min="1"
+          value={cap}
+          placeholder="Use existing limits"
+          onChange={(e) => setCap(e.target.value)}
+        />
+      </label>
+      <small>
+        Applies until checkout or cart reset. Replacing a link assigns existing
+        portions to the host. People with the link see dishes and contribution
+        totals.
+      </small>
       <button
         disabled={busy || !hasItems}
         className="secondary wide"
@@ -256,7 +407,7 @@ export function Group({
             const result = await api<{ key: string }>(
               "group",
               await guest(),
-              {},
+              cap ? { cap: Number(cap) } : {},
             );
             setLink(location.origin + "/#group=" + result.key);
             setNote("Earlier links are closed.");

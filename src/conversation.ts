@@ -44,7 +44,7 @@ export function normalizeRequest(raw: string) {
     .replace(/\b(teekha|tikha)\b/g, "spicy")
     .replace(/\bshakahari\b/g, "vegetarian")
     .replace(/(\d+) (?:rupaye |rupees |rs )?se (?:kam|neeche)/g, "under $1")
-    .replace(/(\d+) (?:minute|min) (?:me|mein)/g, "within $1 minutes")
+    .replace(/(\d+) (?:minute|min) (?:mein|me)\b/g, "within $1 minutes")
     .replace(/\b(moongfali|mungfali)\b/g, "peanut")
     .replace(/\bdoodh\b/g, "dairy")
     .replace(

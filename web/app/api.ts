@@ -56,7 +56,25 @@ export type MealAction = {
   meal?: MealRequest;
   selection?: string;
 };
+export type Substitutes = {
+  id: string;
+  quantity: number;
+  cap?: number;
+  options: {
+    name: string;
+    restaurant: string;
+    price: number;
+    subtotal: number;
+    total: number;
+    difference: number;
+    eta: number;
+    reason: string;
+  }[];
+};
 export type Reply = {
+  alternatives?: Substitutes;
+  broaden?: string;
+  cap?: number;
   explanation?: string[];
   execution?: {
     step: number;

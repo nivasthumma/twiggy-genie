@@ -1,6 +1,12 @@
+import dynamic from "next/dynamic";
+import { Map as MapIcon, List } from "lucide-react";
+const VenueMap = dynamic(() => import("./venue-map"), {
+  ssr: false,
+  loading: () => <div role="status">Loading map...</div>,
+});
 import { Food, Save, type Saves } from "./dashboard";
 import { Modal } from "./panels";
-import { useState, useEffect } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
   ArrowLeft,
   ChevronRight,
@@ -15,7 +21,12 @@ import {
 } from "lucide-react";
 import { api, money, diets, type Profile, type Cart } from "./api";
 
-type Restaurant = {
+export type Restaurant = {
+  lat: number;
+  lng: number;
+  origin: { lat: number; lng: number };
+  estimated_location: boolean;
+  distance_km: number;
   id: string;
   name: string;
   rating: number;
@@ -59,7 +70,11 @@ export function Discover({
     [quick, setQuick] = useState(false),
     [budget, setBudget] = useState(false);
   const [selected, select] = useState<Restaurant>(),
-    [data, setData] = useState<{ places: Restaurant[]; dishes: Dish[] }>(),
+    [response, setData] = useState<{
+      path: string;
+      places: Restaurant[];
+      dishes: Dish[];
+    }>(),
     [error, setError] = useState(""),
     [retry, setRetry] = useState(0);
   const [pair, setPair] = useState<Dish[]>([]),
@@ -68,6 +83,15 @@ export function Discover({
     setPair([]);
     compare(false);
   }, [selected?.id, cart.version, quick, budget]);
+  const [mapped, setMapped] = useState(false),
+    [radius, setRadius] = useState(0),
+    [focused, focus] = useState(""),
+    [previousQuery, remember] = useState("");
+  function visit(r: Restaurant) {
+    remember(query);
+    focus(r.id);
+    select(r);
+  }
   const restaurant = cart.items[0]?.restaurant_id;
   const ceiling =
     Math.min(
@@ -94,8 +118,8 @@ export function Discover({
         if (active)
           setData(
             Array.isArray(result)
-              ? { places: result, dishes: [] }
-              : { places: [], dishes: result.items },
+              ? { path, places: result, dishes: [] }
+              : { path, places: [], dishes: result.items },
           );
       } catch (e) {
         if (active)
@@ -107,15 +131,26 @@ export function Discover({
       clearTimeout(id);
     };
   }, [token, path, retry, cart.version]);
-  const places = (data?.places ?? [])
-    .filter((r) => !restaurant || restaurant === r.id)
-    .sort((a, b) =>
-      sort === "price"
-        ? a.min_price - b.min_price
-        : sort === "eta"
-          ? a.eta - b.eta
-          : b.rating - a.rating,
-    );
+  const data = response?.path === path ? response : undefined;
+  const places = useMemo(
+    () =>
+      (data?.places ?? [])
+        .filter(
+          (r) =>
+            (!restaurant || restaurant === r.id) &&
+            (!radius || r.distance_km <= radius),
+        )
+        .sort((a, b) =>
+          sort === "distance"
+            ? a.distance_km - b.distance_km
+            : sort === "price"
+              ? a.min_price - b.min_price
+              : sort === "eta"
+                ? a.eta - b.eta
+                : b.rating - a.rating,
+        ),
+    [data, restaurant, radius, sort],
+  );
   const dishes = [...(data?.dishes ?? [])].sort((a, b) =>
     sort === "price"
       ? a.price - b.price
@@ -125,18 +160,19 @@ export function Discover({
   );
   function clear() {
     setQuery("");
+    setRadius(0);
     setQuick(false);
     setBudget(false);
   }
   return (
-    <div className="discover">
+    <div className={mapped && !selected ? "discover showingMap" : "discover"}>
       <div className="between">
         <button
           className="link"
           onClick={() => {
             if (selected) {
               select(undefined);
-              setQuery("");
+              setQuery(previousQuery);
             } else review();
           }}
         >
@@ -157,7 +193,7 @@ export function Discover({
             <h1>{selected.name}</h1>
             <span>
               <Star /> {selected.rating} · From {money(selected.min_price)} ·{" "}
-              {selected.eta} min
+              {selected.eta} min &middot; {selected.distance_km.toFixed(1)} km
             </span>
           </div>
           <img
@@ -166,7 +202,19 @@ export function Discover({
           />
         </div>
       ) : (
-        <h1>Discover food</h1>
+        <div className="geoBar">
+          <h1>Discover food</h1>
+          <div className="geoModes" role="group" aria-label="Restaurant view">
+            <button aria-pressed={!mapped} onClick={() => setMapped(false)}>
+              <List />
+              List
+            </button>
+            <button aria-pressed={mapped} onClick={() => setMapped(true)}>
+              <MapIcon />
+              Map
+            </button>
+          </div>
+        </div>
       )}
       <p>
         {selected
@@ -198,14 +246,38 @@ export function Discover({
         </button>
         <select
           aria-label="Sort results"
-          value={sort}
+          value={selected && sort === "distance" ? "rating" : sort}
           onChange={(e) => setSort(e.target.value)}
         >
+          {!selected && <option value="distance">Nearest</option>}
           <option value="rating">Top rated</option>
           <option value="eta">Fastest</option>
           <option value="price">Lowest price</option>
         </select>
       </div>
+      {!selected && (
+        <div className="geoFilter">
+          <label>
+            Delivery radius{" "}
+            <select
+              aria-label="Delivery radius"
+              value={radius}
+              onChange={(e) => setRadius(Number(e.target.value))}
+            >
+              <option value="0">All distances</option>
+              {[1, 3, 5, 10, 15].map((k) => (
+                <option key={k} value={k}>
+                  {k} km
+                </option>
+              ))}
+            </select>
+          </label>
+          <small aria-live="polite">
+            {data ? places.length + " nearby" : "Searching"} &middot;{" "}
+            {profile.lat == null ? "City estimate" : "Profile location"}
+          </small>
+        </div>
+      )}
       {restaurant && (
         <div className="between basketLink">
           <strong>Cart · {money(cart.total)}</strong>
@@ -301,6 +373,14 @@ export function Discover({
               Reset filters
             </button>
           </div>
+        ) : mapped && !selected ? (
+          <VenueMap
+            places={places}
+            focused={focused}
+            focus={focus}
+            radius={radius}
+            visit={visit}
+          />
         ) : (
           <div className="entries">
             {places.length > 0 && (
@@ -311,7 +391,7 @@ export function Discover({
                 key={r.id}
                 className="place venue"
                 onClick={() => {
-                  select(r);
+                  visit(r);
                 }}
               >
                 <img
@@ -339,7 +419,8 @@ export function Discover({
                     {r.matching_dishes === 1 ? "match" : "matches"}
                   </small>
                   <small>
-                    From {money(r.min_price)} · {r.eta} min
+                    {r.distance_km.toFixed(1)} km &middot; From{" "}
+                    {money(r.min_price)} · {r.eta} min
                   </small>
                 </span>
                 <span className="stars">
